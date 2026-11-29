@@ -39,10 +39,12 @@ A dedicated panel with 5 tabs:
 | Tab | What it does |
 | --- | --- |
 | **Status** | DLL integration state — Loaded / Not Loaded / Steam Off / Verify Failed |
-| **Games** | List managed games, enable/disable per game |
+| **DLL** | Install / remove integration DLLs, close or restart Steam |
+| **Games** | List managed games, enable/disable or delete per game |
 | **Logs** | Read activity logs to debug issues |
 | **Settings** | Configure integration behavior |
-| **Updater** | Check & apply the latest app release |
+
+Each tab is an isolated React component under `src/components/manager/` behind an error boundary — one broken tab cannot take down the manager. App updates are handled outside the manager by the updater screens.
 
 - Auto-detect or manually select your Steam directory.
 - Install / remove integration DLLs.
@@ -74,10 +76,10 @@ A dedicated panel with 5 tabs:
 | Desktop shell | **Tauri 2** (Rust) | Tiny binaries, low memory, native performance |
 | Frontend | **React 19** + **Rsbuild** | Fast builds, modern DX |
 | Animations | **GSAP** (+ ScrollTrigger/useGSAP) | Smooth, high-performance motion |
-| Backend commands | **Rust** (Tauri commands) | `reqwest` for GitHub/Steam APIs, TOML config management |
+| Backend commands | **Rust** (Tauri commands) | Typed `AppError`/`AppResult` end to end, pooled `reqwest` client with retry/backoff and circuit breaker, TTL disk cache, TOML config management |
 | Packaging | **MSI + NSIS** | Professional Windows installers |
 
-Current version: **0.6.0**
+Current version: **2.0.0**
 
 ---
 
@@ -113,6 +115,12 @@ Output:
 - `src-tauri/target/release/bundle/msi/Micah_0xC_<ver>_x64_en-US.msi`
 - `src-tauri/target/release/bundle/nsis/Micah_0xC_<ver>_x64-setup.exe`
 
+### Verify a checkout
+```bash
+cd src-tauri && cargo check --all-targets && cargo test
+cd .. && npm run build
+```
+
 ### Preview the production frontend
 ```bash
 npm run preview
@@ -125,16 +133,26 @@ npm run preview
 ```
 AppLications/
 ├── src/                    # React frontend
-│   ├── App.jsx             # Root app, page routing, theme
+│   ├── App.jsx             # Root app, page routing, theme, version gate
 │   ├── api.ts              # Typed wrappers for Tauri commands
-│   ├── components/         # ProfileCard, SearchGame, SteamManager, Toast, ...
+│   ├── lib/ipc.ts          # Typed invoke wrapper — timeout, retry, dedupe
+│   ├── components/
+│   │   ├── SteamManager.jsx         # Manager shell, tab routing, animations
+│   │   └── manager/                 # One component per tab + ErrorBoundary + shared ui
 │   ├── pages/              # SettingsPage, LikePage
 │   └── styles/             # Global CSS (Toast, etc.)
 ├── public/                 # Static assets (favicon, images)
 ├── src-tauri/              # Tauri shell + Rust backend
 │   ├── src/
 │   │   ├── lib.rs          # Command registration, setup, window management
-│   │   └── manager.rs      # Steam dir detection, DLL management, Lua import
+│   │   ├── manager.rs      # Steam commands, DLL management, Lua import
+│   │   └── core/           # Resilience + mapping core (see below)
+│   │       ├── error.rs    # AppError / AppResult, stable error codes + HTTP status
+│   │       ├── net.rs      # Shared HTTP client, retry/backoff, circuit breaker, body cap
+│   │       ├── cache.rs    # TTL disk cache, atomic writes, stale fallback, prune
+│   │       ├── config.rs   # Endpoint resolution and suffix normalization
+│   │       ├── mapping.rs  # DepotMapping / DepotVerdict, single-pass depotcache scan
+│   │       └── providers.rs# Live GIDs, manifest bundle, Lua chain, node keys
 │   ├── icons/              # App icons (ICO/ICNS/PNG/iOS/Android)
 │   └── tauri.conf.json     # App config, bundling, updater
 └── PR_MARKETING.md         # Marketing / landing-page copy pack
@@ -144,12 +162,37 @@ AppLications/
 
 ## Architecture Notes
 
-- **`manager.rs`** is the core domain layer — everything from Steam directory detection, DLL install/remove/scan, to the Lua auto-import pipeline.
-- **Lua auto-import** (`auto_save_and_import_lua`):
-  1. Fetches `.lua` files from the Manifest Hub repo (GitHub contents API, branch `ref=<appid>`).
-  2. Saves into `<app_data_dir>/lua_scripts/<AppID>_<Game>.lua`.
-  3. Copies into Steam's Lua directory (`<Steam>/config/lua/<AppID>.lua`) for the DLL's file watcher.
-  4. Registers the folder in `micah_mode.toml` `[lua] paths` — done with a surgical TOML edit that preserves all other sections.
+### Depot mapping pipeline
+
+`core/mapping.rs` resolves one chain and returns a verdict per depot:
+
+```
+appid -> depot -> manifest GID -> decryption key -> depotcache file
+```
+
+- A single bounded pass over the depotcache directory — no repeated directory walks per depot.
+- `DepotMapping::build` is pure: inputs in, verdict out, no I/O side effects.
+- Verdict states: `READY`, `PARTIAL`, `MISSING_MANIFEST`, `STALE_PIN`, `NO_KEY`, `NO_LIVE`.
+- A depot is install-ready only when the Lua file is present **and** the state is `READY`.
+- Live GIDs come from `core/providers.rs`, cached for 10 minutes, with fallback order
+  `steamcmd.net -> bundled manifest hub -> stale cache (marked stale: true)`.
+- `manifest_looks_valid()` rejects HTML/JSON error bodies and requires a plausible
+  protobuf/manifest envelope — a 401 page can no longer be cached as a manifest.
+- Endpoint suffixes are normalized in `core/config.rs`, so a base URL ending in
+  `/api/micah/lua` and one ending at the host resolve to the same origin.
+
+### Resilience
+
+- Every backend command returns `AppResult<T>`. `AppError` carries a stable code and
+  optional HTTP status; 404s are matched by status, not by string matching on the message.
+- All outbound HTTP goes through the single pooled client in `core/net.rs`: bounded
+  retries with backoff, a per-host circuit breaker, and a 32 MB body cap.
+- `core/cache.rs` writes atomically (temp file + rename), serves stale data on refresh
+  failure, and prunes expired entries once at startup.
+- The frontend calls the backend only through `src/lib/ipc.ts`: per-call timeout,
+  bounded retry, and in-flight dedupe. Errors reach the UI typed instead of as raw strings.
+- Each manager tab sits behind its own error boundary keyed by tab id, so a render
+  failure shows a retry button instead of blanking the whole panel.
 - **Config updates** use targeted string edits instead of rewriting the whole TOML, so user settings are never clobbered.
 - **Toast** renders via a React portal to `document.body` with its own stacking context, so it's never hidden behind modals.
 
@@ -168,6 +211,11 @@ Key settings live in `src-tauri/tauri.conf.json`:
 
 - The app checks version requirements on launch and can force/optionally prompt updates.
 - Updates ship through the configured release channel (GitHub releases).
+- `version-config.json` drives the launch-time version gate; bump `latest_version`
+  there when publishing. `minimum_version` is the force-update floor.
+- `latest.json` is a **publish-time artifact**: its `signature` and download URL are
+  generated from the signed installer for that release. Regenerate it for 2.0.0 with
+  the release tooling — do not hand-edit the signature.
 
 ---
 

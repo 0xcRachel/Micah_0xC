@@ -1,18 +1,46 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod auth;
+mod core;
 mod manager;
 mod oauth;
 mod window_state;
 
 use auth::{auth_clear_session, auth_load_session, auth_store_session};
+use core::error::AppError;
 use manager::{GameConfig, ManagerSettings};
 use serde::Serialize;
 use tauri::Emitter;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_updater::UpdaterExt;
 
-type CommandResult<T> = Result<T, String>;
+type CommandResult<T> = Result<T, AppError>;
+
+// Tauri and plugin errors are not part of `core`, so their conversions live
+// here. Everything downstream still sees one error type.
+impl From<tauri::Error> for AppError {
+    fn from(value: tauri::Error) -> Self {
+        AppError::internal(value.to_string())
+    }
+}
+
+impl From<tauri_plugin_updater::Error> for AppError {
+    fn from(value: tauri_plugin_updater::Error) -> Self {
+        AppError::internal(value.to_string())
+    }
+}
+
+impl From<url::ParseError> for AppError {
+    fn from(value: url::ParseError) -> Self {
+        AppError::invalid(value.to_string())
+    }
+}
+
+#[tauri::command]
+fn get_runtime_endpoints() -> core::config::RuntimeEndpoints {
+    core::config::endpoints()
+}
+
 
 
 #[derive(Debug, Clone, Serialize)]
@@ -126,7 +154,7 @@ fn trigger_steam_install(app: tauri::AppHandle, appid: u32) -> CommandResult<()>
     use tauri_plugin_shell::ShellExt;
     app.shell()
         .open(format!("steam://install/{appid}"), None)
-        .map_err(|err| err.to_string())
+        .map_err(|err| AppError::internal(err.to_string()))
 }
 
 #[cfg(not(desktop))]
@@ -138,21 +166,21 @@ fn trigger_steam_install(_appid: u32) -> CommandResult<()> {
 async fn detect_game_sdk(steam_dir: String, appid: u32) -> CommandResult<manager::SdkReport> {
     tauri::async_runtime::spawn_blocking(move || manager::detect_game_sdk(steam_dir, appid))
         .await
-        .map_err(|err| err.to_string())?
+        .map_err(AppError::from)?
 }
 #[tauri::command]
 async fn scan_install_health(steam_dir: String) -> CommandResult<Vec<manager::GameHealth>> {
     // Walking multi-GB trees blocks - keep it off the async runtime.
     tauri::async_runtime::spawn_blocking(move || manager::scan_install_health(steam_dir))
         .await
-        .map_err(|err| err.to_string())?
+        .map_err(AppError::from)?
 }
 
 #[tauri::command]
 async fn clean_ghost(steam_dir: String, appid: u32, force: bool) -> CommandResult<String> {
     tauri::async_runtime::spawn_blocking(move || manager::clean_ghost(steam_dir, appid, force))
         .await
-        .map_err(|err| err.to_string())?
+        .map_err(AppError::from)?
 }
 #[tauri::command]
 async fn inject_local_game(
@@ -162,7 +190,7 @@ async fn inject_local_game(
 ) -> CommandResult<String> {
     tauri::async_runtime::spawn_blocking(move || manager::inject_local_game(steam_dir, appid, source_dir))
         .await
-        .map_err(|err| err.to_string())?
+        .map_err(AppError::from)?
 }
 #[tauri::command]
 async fn scan_state(app: tauri::AppHandle, steam_dir: String) -> CommandResult<manager::ScanState> {
@@ -174,7 +202,7 @@ async fn scan_state(app: tauri::AppHandle, steam_dir: String) -> CommandResult<m
         manager::scan_state_with_assets(steam_dir, assets.as_deref())
     })
     .await
-    .map_err(|err| err.to_string())?
+    .map_err(AppError::from)?
 }
 
 #[tauri::command]
@@ -468,7 +496,7 @@ async fn resolve_app_names(
 async fn read_logs(steam_dir: String) -> CommandResult<Vec<manager::LogFile>> {
     tauri::async_runtime::spawn_blocking(move || manager::read_logs_from_dir(steam_dir))
         .await
-        .map_err(|err| err.to_string())?
+        .map_err(AppError::from)?
 }
 
 #[tauri::command]
@@ -496,9 +524,9 @@ async fn check_update_channel(
     let mut builder = app
         .updater_builder()
         .endpoints(vec![
-            reqwest::Url::parse(&endpoint).map_err(|err| err.to_string())?
+            reqwest::Url::parse(&endpoint).map_err(AppError::from)?
         ])
-        .map_err(|err| err.to_string())?;
+        .map_err(AppError::from)?;
 
     if channel == "beta" {
         builder = builder.version_comparator(|current, update| update.version != current);
@@ -506,7 +534,7 @@ async fn check_update_channel(
 
     let update = builder
         .build()
-        .map_err(|err| err.to_string())?
+        .map_err(AppError::from)?
         .check()
         .await
         .map_err(|err| describe_update_error(&err.to_string()))?;
@@ -550,9 +578,9 @@ async fn install_update_channel(
     let mut builder = app
         .updater_builder()
         .endpoints(vec![
-            reqwest::Url::parse(&endpoint).map_err(|err| err.to_string())?
+            reqwest::Url::parse(&endpoint).map_err(AppError::from)?
         ])
-        .map_err(|err| err.to_string())?;
+        .map_err(AppError::from)?;
 
     if channel == "beta" {
         builder = builder.version_comparator(|current, update| update.version != current);
@@ -560,7 +588,7 @@ async fn install_update_channel(
 
     let Some(update) = builder
         .build()
-        .map_err(|err| err.to_string())?
+        .map_err(AppError::from)?
         .check()
         .await
         .map_err(|err| describe_update_error(&err.to_string()))?
@@ -588,7 +616,7 @@ async fn install_update_channel(
             },
         )
         .await
-        .map_err(|err| err.to_string())
+        .map_err(AppError::from)
 }
 
 async fn update_endpoint_for_channel(
@@ -603,7 +631,7 @@ async fn update_endpoint_for_channel(
                 .ok_or_else(|| "beta-latest.json not found in GitHub Pre-release".to_string())?;
             Ok((endpoint, Some(release)))
         }
-        other => Err(format!("Unsupported update channel: {other}")),
+        other => Err(format!("Unsupported update channel: {other}").into()),
     }
 }
 
@@ -634,12 +662,12 @@ async fn restart_steam(steam_dir: String) -> CommandResult<()> {
 
 #[tauri::command]
 fn minimize_window(window: tauri::Window) -> CommandResult<()> {
-    window.minimize().map_err(|err| err.to_string())
+    window.minimize().map_err(AppError::from)
 }
 
 #[tauri::command]
 fn close_window(window: tauri::Window) -> CommandResult<()> {
-    window.close().map_err(|err| err.to_string())
+    window.close().map_err(AppError::from)
 }
 
 #[tauri::command]
@@ -676,7 +704,7 @@ async fn download_manifest_direct(app: tauri::AppHandle, appid: u32) -> CommandR
         return Err(format!(
             "GitHub API returned error status: {}",
             response.status()
-        ));
+        ).into());
     }
 
     let files: Vec<serde_json::Value> = response
@@ -712,7 +740,7 @@ async fn download_manifest_direct(app: tauri::AppHandle, appid: u32) -> CommandR
             .map_err(|err| format!("Failed to download {}: {}", file_name, err))?;
 
         if !file_response.status().is_success() {
-            return Err(format!("Failed to download {}: {}", file_name, file_response.status()));
+            return Err(format!("Failed to download {}: {}", file_name, file_response.status()).into());
         }
 
         let file_bytes = file_response
@@ -751,7 +779,7 @@ fn start_oauth_callback_listener(
     port: u16,
     timeout_secs: u64,
 ) -> CommandResult<()> {
-    oauth::start_oauth_callback_listener(app, port, timeout_secs)
+    oauth::start_oauth_callback_listener(app, port, timeout_secs).map_err(AppError::from)
 }
 
 #[cfg(desktop)]
@@ -759,7 +787,9 @@ fn start_oauth_callback_listener(
 #[allow(deprecated)]
 fn open_in_browser(app: tauri::AppHandle, url: String) -> CommandResult<()> {
     use tauri_plugin_shell::ShellExt;
-    app.shell().open(url, None).map_err(|err| err.to_string())
+    app.shell()
+        .open(url, None)
+        .map_err(|err| AppError::internal(err.to_string()))
 }
 
 #[cfg(not(desktop))]
@@ -817,7 +847,7 @@ async fn check_version_requirement() -> CommandResult<VersionCheckInfo> {
         return Err(format!(
             "Failed to fetch version config: {}",
             response.status()
-        ));
+        ).into());
     }
 
     let config: serde_json::Value = response
@@ -922,6 +952,8 @@ pub fn run() {
             window_state::on_window_event(window, event);
         })
         .setup(|app| {
+            // Sweep cache files left by old sessions before any command reads them.
+            core::cache::prune_all();
             // Create the fixed lua_scripts folder on startup if missing.
             if let Err(err) = manager::ensure_lua_scripts_dir(app.handle()) {
                 eprintln!("[setup] lua_scripts dir: {err}");
@@ -989,6 +1021,7 @@ pub fn run() {
             auth_store_session,
             auth_load_session,
             auth_clear_session,
+            get_runtime_endpoints,
             window_state::get_window_remember,
             window_state::set_window_remember
         ])

@@ -1,5 +1,8 @@
-import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { call, ApiError, isApiError, toApiError } from './lib/ipc';
+
+export { ApiError, isApiError, toApiError };
+export type { ApiErrorShape, CallOptions } from './lib/ipc';
 
 // ==================== TYPES ====================
 
@@ -134,55 +137,59 @@ export interface VersionCheckInfo {
   status: 'force' | 'optional' | 'none';
 }
 
+/** Endpoints this build actually talks to — shown in diagnostics. */
+export interface RuntimeEndpoints {
+  origin: string;
+  luaApi: string;
+  bundle: string;
+  depotKeys: string;
+  manifests: string;
+  steamcmd: string;
+  version: string;
+}
+
 // ==================== STEAM DIRECTORY ====================
 
-/** Auto-detect Steam installation directory from registry/common paths */
+/** Auto-detect the Steam installation directory from registry / common paths. */
 export const detectSteamDir = (): Promise<string | null> =>
-  invoke<string | null>('detect_steam_dir');
+  call<string | null>('detect_steam_dir');
 
-/** Open a folder-picker dialog and return the selected path */
+/** Open a folder picker and return the selected path. */
 export const selectSteamDir = (): Promise<string | null> =>
-  invoke<string | null>('select_steam_dir');
+  call<string | null>('select_steam_dir');
 
 // ==================== SCAN & STATUS ====================
 
-/** Full scan of the Steam directory — DLL states, config, Lua files, logs */
+/** Full scan of the Steam directory — DLL states, config, Lua files, logs. */
 export const scanState = (steamDir: string): Promise<ScanState> =>
-  invoke<ScanState>('scan_state', { steamDir });
+  call<ScanState>('scan_state', { steamDir }, { timeoutMs: 60_000 });
 
 // ==================== DLL MANAGEMENT ====================
 
-/** Copy bundled DLLs into the Steam directory and write the install manifest */
 export const installDlls = (steamDir: string): Promise<void> =>
-  invoke<void>('install_dlls', { steamDir });
+  call<void>('install_dlls', { steamDir });
 
-/** Remove managed DLLs from the Steam directory (only if hash matches) */
 export const removeDlls = (steamDir: string): Promise<void> =>
-  invoke<void>('remove_dlls', { steamDir });
+  call<void>('remove_dlls', { steamDir });
 
 // ==================== SETTINGS ====================
 
-/** Read micah_mode.toml from the Steam directory */
 export const loadSettings = (steamDir: string): Promise<ManagerSettings> =>
-  invoke<ManagerSettings>('load_settings', { steamDir });
+  call<ManagerSettings>('load_settings', { steamDir });
 
-/** Write settings back to micah_mode.toml */
 export const saveSettings = (steamDir: string, settings: ManagerSettings): Promise<void> =>
-  invoke<void>('save_settings', { steamDir, settings });
+  call<void>('save_settings', { steamDir, settings });
 
 // ==================== GAME / LUA MANAGEMENT ====================
 
-/** List all G-*.lua games in <steam_dir>/config/lua */
 export const listGames = (steamDir: string): Promise<GameConfig[]> =>
-  invoke<GameConfig[]>('list_games', { steamDir });
+  call<GameConfig[]>('list_games', { steamDir }, { timeoutMs: 60_000 });
 
-/** Open a file-picker for a .lua file and import it */
 export const importLuaFile = (steamDir: string): Promise<GameConfig | null> =>
-  invoke<GameConfig | null>('import_lua_file', { steamDir });
+  call<GameConfig | null>('import_lua_file', { steamDir });
 
-/** Open the Lua directory in Explorer */
 export const openLuaDir = (steamDir: string): Promise<void> =>
-  invoke<void>('open_lua_dir', { steamDir });
+  call<void>('open_lua_dir', { steamDir });
 
 // ==================== LUA AUTO IMPORT ====================
 
@@ -195,11 +202,8 @@ export interface AutoImportResult {
   imported: boolean;
   manifests_seeded: number;
   manifests_missing: number[];
-  /** Depots needing house-DB/menu attention (empty pins / absent from /api/manifests) */
   manifests_db_missing?: number[];
-  /** Depots with a manifest pin but no decryption key in the Lua */
   no_key_depots?: number[];
-  /** True when the Lua came from the house /api/Micah/bundle endpoint */
   bundle_used?: boolean;
 }
 
@@ -211,48 +215,42 @@ export interface InstallReadiness {
   blockers: string[];
 }
 
-/**
- * One call answering "can this game actually install right now?"
- * Combines the Lua check with local manifest-cache coverage.
- */
 export const checkInstallReady = (
   appid: number,
   opts?: { steamDir?: string; nodeBaseUrl?: string },
 ): Promise<InstallReadiness> =>
-  invoke<InstallReadiness>('check_install_ready', {
-    appid,
-    steamDir: opts?.steamDir ?? null,
-    nodeBaseUrl: opts?.nodeBaseUrl ?? null,
-  });
+  call<InstallReadiness>(
+    'check_install_ready',
+    {
+      appid,
+      steamDir: opts?.steamDir ?? null,
+      nodeBaseUrl: opts?.nodeBaseUrl ?? null,
+    },
+    { timeoutMs: 90_000 },
+  );
 
-/**
- * Auto-save a Lua script into the app's fixed `lua_scripts` folder and import
- * it into Steam's Lua directory that Micah_Mode.dll watches. `luaContent` is
- * optional — when omitted the script is fetched from the house micah-lua
- * bundle API (`/api/Micah/bundle`) and verified against `/api/manifests`.
- * `nodeBaseUrl` is optional too; the backend falls back to MICAH_LUA_BASE env.
- * `steamDir` is optional; it is auto-detected when not provided.
- */
 export const autoSaveAndImportLua = (
   appid: number,
   gameName: string,
   opts?: { steamDir?: string; luaContent?: string; nodeBaseUrl?: string },
 ): Promise<AutoImportResult> =>
-  invoke<AutoImportResult>('auto_save_and_import_lua', {
-    appid,
-    gameName,
-    steamDir: opts?.steamDir ?? null,
-    luaContent: opts?.luaContent ?? null,
-    nodeBaseUrl: opts?.nodeBaseUrl ?? null,
-  });
+  call<AutoImportResult>(
+    'auto_save_and_import_lua',
+    {
+      appid,
+      gameName,
+      steamDir: opts?.steamDir ?? null,
+      luaContent: opts?.luaContent ?? null,
+      nodeBaseUrl: opts?.nodeBaseUrl ?? null,
+    },
+    { timeoutMs: 180_000 },
+  );
 
-/** Path of the app's fixed `lua_scripts` folder */
 export const getLuaScriptsDir = (): Promise<string> =>
-  invoke<string>('lua_scripts_dir');
+  call<string>('lua_scripts_dir');
 
-/** Check whether a Lua script exists for an AppID on the internal Micah Lua API */
 export const checkLuaManifest = (appid: number): Promise<boolean> =>
-  invoke<boolean>('check_lua_manifest', { appid });
+  call<boolean>('check_lua_manifest', { appid });
 
 export interface ManifestRefreshEntry {
   depot_id: number;
@@ -268,24 +266,18 @@ export interface ManifestRefreshResult {
   warnings: string[];
 }
 
-/**
- * Refresh pinned manifest gids for a game from steamcmd.net's live PICS
- * mirror. Fixes Steam answering manifest downloads with 401 after a game
- * updates (stale gid pinned in the Lua). `steamDir` is auto-detected when
- * omitted.
- */
 export const refreshManifestGids = (
   appid: number,
   opts?: { steamDir?: string },
 ): Promise<ManifestRefreshResult> =>
-  invoke<ManifestRefreshResult>('refresh_manifest_gids', {
-    appid,
-    steamDir: opts?.steamDir ?? null,
-  });
+  call<ManifestRefreshResult>(
+    'refresh_manifest_gids',
+    { appid, steamDir: opts?.steamDir ?? null },
+    { timeoutMs: 120_000 },
+  );
 
-/** Create or update a game entry (writes the .lua file) */
 export const upsertGame = (steamDir: string, game: GameConfig): Promise<void> =>
-  invoke<void>('upsert_game', { steamDir, game });
+  call<void>('upsert_game', { steamDir, game });
 
 export interface SeededDepot {
   depot_id: number;
@@ -312,60 +304,70 @@ export interface PrepareInstallReport {
   warnings: string[];
 }
 
-export interface DepotInstallState {
-  depot_id: number;
-  live_gid: string;
-  lua_gid: string;
-  cached: boolean;
-  has_key: boolean;
+/** One depot, as the mapping layer sees it. */
+export type DepotVerdict = 'ready' | 'pin_stale' | 'missing' | 'no_key';
+
+export interface DepotRow {
+  depotId: number;
+  liveGid: string;
+  luaGid: string;
+  effectiveGid: string;
+  keyPresent: boolean;
+  cachedEffective: boolean;
+  cachedLive: boolean;
+  cachedGids: string[];
+  verdict: DepotVerdict;
 }
 
 export interface InstallStatus {
   appid: number;
   state: string;
-  depots: DepotInstallState[];
+  luaPresent: boolean;
+  liveFromCache: boolean;
+  ready: boolean;
+  blockers: string[];
+  counts: Record<string, number>;
+  depots: DepotRow[];
 }
 
-/**
- * Download mirror manifests for every live depot missing from depotcache
- * and pin seeded GIDs into G-<appid>.lua (with .bak backup).
- * Works for ANY appid; missing pieces are reported, never faked.
- * `nodeBaseUrl` (TestBELUA web) lets Node resolve mirror URLs;
- * without it, ManifestHub3 raw URLs are HEAD-checked directly.
- */
 export const seedManifests = (
   appid: number,
   opts?: { steamDir?: string; nodeBaseUrl?: string },
 ): Promise<SeedManifestsResult> =>
-  invoke<SeedManifestsResult>('seed_manifests', {
-    appid,
-    steamDir: opts?.steamDir ?? null,
-    nodeBaseUrl: opts?.nodeBaseUrl ?? null,
-  });
+  call<SeedManifestsResult>(
+    'seed_manifests',
+    {
+      appid,
+      steamDir: opts?.steamDir ?? null,
+      nodeBaseUrl: opts?.nodeBaseUrl ?? null,
+    },
+    { timeoutMs: 180_000 },
+  );
 
-/**
- * Headless install readiness for ANY appid: ensures Lua, seeds manifests,
- * then reports per-step outcome. No UI touched.
- */
 export const prepareInstall = (
   appid: number,
   opts?: { steamDir?: string; nodeBaseUrl?: string },
 ): Promise<PrepareInstallReport> =>
-  invoke<PrepareInstallReport>('prepare_install', {
-    appid,
-    steamDir: opts?.steamDir ?? null,
-    nodeBaseUrl: opts?.nodeBaseUrl ?? null,
-  });
+  call<PrepareInstallReport>(
+    'prepare_install',
+    {
+      appid,
+      steamDir: opts?.steamDir ?? null,
+      nodeBaseUrl: opts?.nodeBaseUrl ?? null,
+    },
+    { timeoutMs: 240_000 },
+  );
 
-/** Read-only per-depot install state for ANY appid (no downloads, no writes). */
+/** Read-only per-depot mapping for ANY appid (no downloads, no writes). */
 export const installStatus = (
   appid: number,
   opts?: { steamDir?: string },
 ): Promise<InstallStatus> =>
-  invoke<InstallStatus>('install_status', {
-    appid,
-    steamDir: opts?.steamDir ?? null,
-  });
+  call<InstallStatus>(
+    'install_status',
+    { appid, steamDir: opts?.steamDir ?? null },
+    { timeoutMs: 60_000 },
+  );
 
 export interface AutoFixReport {
   appid: number;
@@ -381,44 +383,28 @@ export interface AutoFixReport {
   next_step: string;
 }
 
-/**
- * One-click repair for the 0%-then-back-to-download loop: backs up + removes
- * a stuck appmanifest (refuses live downloads), purges junk Lua pins, then
- * re-seeds manifests. `next_step` tells the user what to press in Steam.
- */
 export const autoFixDownload = (
   appid: number,
   opts?: { steamDir?: string; nodeBaseUrl?: string },
 ): Promise<AutoFixReport> =>
-  invoke<AutoFixReport>('auto_fix_download', {
-    appid,
-    steamDir: opts?.steamDir ?? null,
-    nodeBaseUrl: opts?.nodeBaseUrl ?? null,
-  });
+  call<AutoFixReport>(
+    'auto_fix_download',
+    {
+      appid,
+      steamDir: opts?.steamDir ?? null,
+      nodeBaseUrl: opts?.nodeBaseUrl ?? null,
+    },
+    { timeoutMs: 240_000 },
+  );
 
-/**
- * Save pasted manifest request codes (`depot: code` lines, one per line)
- * for the DLL to prefer over every provider. Codes die in ~5 minutes —
- * paste fresh ones and press Install in Steam immediately.
- * Returns the merged pair count.
- */
-export const saveManifestCodeOverrides = (
-  steamDir: string,
-  text: string,
-): Promise<number> =>
-  invoke<number>('save_manifest_code_overrides', { steamDir, text });
+export const saveManifestCodeOverrides = (steamDir: string, text: string): Promise<number> =>
+  call<number>('save_manifest_code_overrides', { steamDir, text });
 
-/** Current overrides file content (pretty JSON, `"{}"` when absent). */
-export const readManifestCodeOverrides = (
-  steamDir: string,
-): Promise<string> =>
-  invoke<string>('read_manifest_code_overrides', { steamDir });
+export const readManifestCodeOverrides = (steamDir: string): Promise<string> =>
+  call<string>('read_manifest_code_overrides', { steamDir });
 
-/** Delete the overrides file (stops using pasted codes). */
-export const clearManifestCodeOverrides = (
-  steamDir: string,
-): Promise<void> =>
-  invoke<void>('clear_manifest_code_overrides', { steamDir });
+export const clearManifestCodeOverrides = (steamDir: string): Promise<void> =>
+  call<void>('clear_manifest_code_overrides', { steamDir });
 
 export interface FixLuaReport {
   appid: number;
@@ -432,20 +418,19 @@ export interface FixLuaReport {
   warnings: string[];
 }
 
-/**
- * Audit + repair one game's Lua end-to-end: pulls a missing Lua file,
- * merges missing depot keys, refreshes stale GIDs, seeds missing manifests.
- * Everything unfixable is reported, never faked.
- */
 export const fixLua = (
   appid: number,
   opts?: { steamDir?: string; nodeBaseUrl?: string },
 ): Promise<FixLuaReport> =>
-  invoke<FixLuaReport>('fix_lua', {
-    appid,
-    steamDir: opts?.steamDir ?? null,
-    nodeBaseUrl: opts?.nodeBaseUrl ?? null,
-  });
+  call<FixLuaReport>(
+    'fix_lua',
+    {
+      appid,
+      steamDir: opts?.steamDir ?? null,
+      nodeBaseUrl: opts?.nodeBaseUrl ?? null,
+    },
+    { timeoutMs: 300_000 },
+  );
 
 export interface FixLuaProgress {
   appid: number;
@@ -455,25 +440,24 @@ export interface FixLuaProgress {
   message: string;
 }
 
-/** Live progress stream for the Fix Lua modal (`fix-lua-progress` events). */
 export const onFixLuaProgress = (
   cb: (p: FixLuaProgress) => void,
 ): Promise<UnlistenFn> =>
   listen<FixLuaProgress>('fix-lua-progress', (e) => cb(e.payload));
 
-/** Same payload shape, emitted by Refresh Manifests (`refresh-manifests-progress`). */
 export const onRefreshManifestsProgress = (
   cb: (p: FixLuaProgress) => void,
 ): Promise<UnlistenFn> =>
   listen<FixLuaProgress>('refresh-manifests-progress', (e) => cb(e.payload));
 
-/** Delete a game: removes the Micah Lua AND the Steam appmanifest (backed up). Returns a summary. */
 export const deleteGame = (steamDir: string, appid: number): Promise<string> =>
-  invoke<string>('delete_game', { steamDir, appid });
+  call<string>('delete_game', { steamDir, appid });
 
-/** Rename the .lua file to enable/disable a game */
-export const setGameEnabled = (steamDir: string, appid: number, enabled: boolean): Promise<void> =>
-  invoke<void>('set_game_enabled', { steamDir, appid, enabled });
+export const setGameEnabled = (
+  steamDir: string,
+  appid: number,
+  enabled: boolean,
+): Promise<void> => call<void>('set_game_enabled', { steamDir, appid, enabled });
 
 // ==================== INSTALL HEALTH (ghost detector) ====================
 
@@ -497,25 +481,27 @@ export interface GameHealth {
   manifestsTotal: number;
 }
 
-/** Quet appmanifest: co cai dat Steam vs byte that tren dia (phat hien ghost) */
 export const scanInstallHealth = (steamDir: string): Promise<GameHealth[]> =>
-  invoke<GameHealth[]>('scan_install_health', { steamDir });
+  call<GameHealth[]>('scan_install_health', { steamDir }, { timeoutMs: 180_000 });
 
-/** Don 1 ghost: backup .acf, xoa thu muc rong + co cai dat. force cho game khong do Lua quan ly */
-export const cleanGhost = (steamDir: string, appid: number, force: boolean): Promise<string> =>
-  invoke<string>('clean_ghost', { steamDir, appid, force });
+export const cleanGhost = (
+  steamDir: string,
+  appid: number,
+  force: boolean,
+): Promise<string> => call<string>('clean_ghost', { steamDir, appid, force });
 
-/** Tiêm file cục bộ bypass CDN 401 (game trả phí chưa sở hữu) — copy source_dir vào steamapps/common */
-export const injectLocalGame = (steamDir: string, appid: number, sourceDir: string): Promise<string> =>
-  invoke<string>('inject_local_game', { steamDir, appid, sourceDir });
+export const injectLocalGame = (
+  steamDir: string,
+  appid: number,
+  sourceDir: string,
+): Promise<string> =>
+  call<string>('inject_local_game', { steamDir, appid, sourceDir }, { timeoutMs: 600_000 });
 
-/** Chọn thư mục nguồn (dialog) trả về đường dẫn */
 export const selectSourceDir = (): Promise<string | null> =>
-  invoke<string | null>('select_source_dir');
+  call<string | null>('select_source_dir');
 
-/** Mo Steam install flow cho game (1-click cai: owned/free/family chay full toc do) */
 export const triggerSteamInstall = (appid: number): Promise<void> =>
-  invoke<void>('trigger_steam_install', { appid });
+  call<void>('trigger_steam_install', { appid });
 
 export interface SdkReport {
   appid: number;
@@ -530,53 +516,44 @@ export interface SdkReport {
   note: string;
 }
 
-/** Phat hien SDK/bao ve cua game da cai (nen tang unlock manager) */
 export const detectGameSdk = (steamDir: string, appid: number): Promise<SdkReport> =>
-  invoke<SdkReport>('detect_game_sdk', { steamDir, appid });
+  call<SdkReport>('detect_game_sdk', { steamDir, appid }, { timeoutMs: 120_000 });
 
 // ==================== APP METADATA ====================
 
-/** Fetch game name from Steam Store API by AppID */
 export const fetchAppMetadata = (appid: number): Promise<AppMetadata> =>
-  invoke<AppMetadata>('fetch_app_metadata', { appid });
+  call<AppMetadata>('fetch_app_metadata', { appid });
 
-/**
- * Resolve real game names for the given appids, using the local name cache
- * first and the Steam Store for the rest. Hydrates placeholder names
- * ("App {appid}") stored in cloud snapshots.
- */
-export const resolveAppNames = (
-  appids: number[],
-): Promise<Record<string, string>> =>
-  invoke<Record<string, string>>('resolve_app_names', { appids });
+export const resolveAppNames = (appids: number[]): Promise<Record<string, string>> =>
+  call<Record<string, string>>('resolve_app_names', { appids }, { timeoutMs: 60_000 });
 
 // ==================== LOGS ====================
 
-/** Read all .log files from <steam_dir>/micah_mode/ */
 export const readLogs = (steamDir: string): Promise<LogFile[]> =>
-  invoke<LogFile[]>('read_logs', { steamDir });
+  call<LogFile[]>('read_logs', { steamDir }, { timeoutMs: 60_000 });
 
 // ==================== GITHUB / UPDATER ====================
 
-/** Check latest GitHub release info */
 export const checkGithubRelease = (dotEnabled: boolean): Promise<GitHubReleaseInfo> =>
-  invoke<GitHubReleaseInfo>('check_github_release', { dotEnabled });
+  call<GitHubReleaseInfo>('check_github_release', { dotEnabled });
 
-/** Resolve GitHub domain IPs (DOT DNS fallback) */
 export const resolveGithubDomainWithDot = (host: string): Promise<string[]> =>
-  invoke<string[]>('resolve_github_domain_with_dot', { host });
+  call<string[]>('resolve_github_domain_with_dot', { host });
 
-/** Test latency of multiple DNS providers for a host */
 export const testGithubDnsLatency = (host: string): Promise<DnsLatencyReport> =>
-  invoke<DnsLatencyReport>('test_github_dns_latency', { host });
+  call<DnsLatencyReport>('test_github_dns_latency', { host });
 
-/** Check if an update is available on the given channel */
-export const checkUpdateChannel = (channel: string, dotEnabled: boolean): Promise<UpdateCheckInfo> =>
-  invoke<UpdateCheckInfo>('check_update_channel', { channel, dotEnabled });
+export const checkUpdateChannel = (
+  channel: string,
+  dotEnabled: boolean,
+): Promise<UpdateCheckInfo> =>
+  call<UpdateCheckInfo>('check_update_channel', { channel, dotEnabled });
 
-/** Download and install an update from the given channel */
-export const installUpdateChannel = (channel: string, dotEnabled: boolean): Promise<void> =>
-  invoke<void>('install_update_channel', { channel, dotEnabled });
+export const installUpdateChannel = (
+  channel: string,
+  dotEnabled: boolean,
+): Promise<void> =>
+  call<void>('install_update_channel', { channel, dotEnabled }, { timeoutMs: 900_000 });
 
 // ==================== UPDATE EVENTS ====================
 
@@ -585,77 +562,63 @@ export interface UpdateProgress {
   total: number | null;
 }
 
-/** Listen for update download progress events from the backend */
-export const onUpdateProgress = (cb: (progress: UpdateProgress) => void): Promise<UnlistenFn> =>
+export const onUpdateProgress = (
+  cb: (progress: UpdateProgress) => void,
+): Promise<UnlistenFn> =>
   listen<UpdateProgress>('update-progress', (event) => cb(event.payload));
 
-/** Listen for update download finished event (before installer launches) */
 export const onUpdateFinished = (cb: () => void): Promise<UnlistenFn> =>
   listen('update-finished', () => cb());
 
 // ==================== STEAM PROCESS ====================
 
-/** Send shutdown signal to Steam */
-export const closeSteam = (): Promise<void> =>
-  invoke<void>('close_steam');
+export const closeSteam = (): Promise<void> => call<void>('close_steam');
 
-/** Close Steam then relaunch it from the given directory */
 export const restartSteam = (steamDir: string): Promise<void> =>
-  invoke<void>('restart_steam', { steamDir });
+  call<void>('restart_steam', { steamDir });
 
 // ==================== WINDOW ====================
 
-/** Minimize the current Tauri window */
-export const minimizeWindow = (): Promise<void> =>
-  invoke<void>('minimize_window');
+export const minimizeWindow = (): Promise<void> => call<void>('minimize_window');
 
-/** Close the current Tauri window */
-export const closeWindow = (): Promise<void> =>
-  invoke<void>('close_window');
+export const closeWindow = (): Promise<void> => call<void>('close_window');
 
 // ==================== VERSION CHECK ====================
 
-/** Check if the current app version meets the minimum/minimum requirement from the server */
 export const checkVersionRequirement = (): Promise<VersionCheckInfo> =>
-  invoke<VersionCheckInfo>('check_version_requirement');
+  call<VersionCheckInfo>('check_version_requirement');
+
+// ==================== DIAGNOSTICS ====================
+
+/** Which endpoints this build resolves to (support reports). */
+export const getRuntimeEndpoints = (): Promise<RuntimeEndpoints> =>
+  call<RuntimeEndpoints>('get_runtime_endpoints');
 
 // ==================== BROWSER ====================
 
-/** Open a URL in the user's default browser */
 export const openInBrowser = (url: string): Promise<void> =>
-  invoke<void>('open_in_browser', { url });
+  call<void>('open_in_browser', { url });
 
 // ==================== OAUTH ====================
 
-/**
- * Start a temporary localhost HTTP server that receives the OAuth callback
- * from the browser (instead of a custom deep link, which leaves the browser
- * tab hanging on Discord's "Redirecting…" screen). The callback payload
- * arrives on the `oauth://callback` event; this command resolves as soon as
- * the server is bound.
- */
 export const startOauthCallbackListener = (
   port = 17375,
   timeoutSecs = 90,
 ): Promise<void> =>
-  invoke<void>('start_oauth_callback_listener', { port, timeoutSecs });
+  call<void>('start_oauth_callback_listener', { port, timeoutSecs });
 
 // ==================== AUTOSTART / WINDOW ====================
 
-/** Whether the app is set to launch at system startup */
 export const isAutostartEnabled = (): Promise<boolean> =>
-  invoke<boolean>('plugin:autostart|is_enabled');
+  call<boolean>('plugin:autostart|is_enabled');
 
-/** Enable/disable launch at system startup */
 export const setAutostartEnabled = (enabled: boolean): Promise<void> =>
   enabled
-    ? invoke<void>('plugin:autostart|enable')
-    : invoke<void>('plugin:autostart|disable');
+    ? call<void>('plugin:autostart|enable')
+    : call<void>('plugin:autostart|disable');
 
-/** Whether the window size/position should be remembered between sessions */
 export const getWindowRemember = (): Promise<boolean> =>
-  invoke<boolean>('get_window_remember');
+  call<boolean>('get_window_remember');
 
-/** Toggle window size/position persistence */
 export const setWindowRemember = (remember: boolean): Promise<void> =>
-  invoke<void>('set_window_remember', { remember });
+  call<void>('set_window_remember', { remember });

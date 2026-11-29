@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Micah_0xC",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "identifier": "com.micah0xc.app",
   "build": {
     "frontendDist": "../dist",
@@ -55,7 +55,7 @@
       }
     },
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI5Rjc0MkQ2RDBENjM5QzIKUldUQ09kYlExa0wzdVR3dFlMdDZZMFhUR2JlT1U5REVkMERkK3Y0N3pyNTBXN0Z3Tng0Z05UL2YK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRCMTkxMzVFNDBGQzMzMDAKUldRQU0veEFYaE1aUzMxVVJlb1VCN0xLSGhQUWJrSTZtbFM2dmJtODZjbnBTRnoyQVpVWHJyYzMK",
       "endpoints": [
         "https://github.com/0xcRachel/Micah_0xC/releases/latest/download/latest.json"
       ],

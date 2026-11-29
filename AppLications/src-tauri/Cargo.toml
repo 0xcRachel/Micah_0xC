@@ -1,6 +1,6 @@
 [package]
 name = "micah0xc"
-version = "1.0.1"
+version = "2.0.0"
 description = "made by 0xcRachel"
 authors = ["you"]
 license = ""
@@ -35,6 +35,7 @@ tauri-plugin-process = "2"
 reqwest = { version = "0.12", features = ["json", "blocking"] }
 tokio = { version = "1", features = ["full"] }
 urlencoding = "2"
+url = "2"
 winreg = "0.52"
 sha2 = "0.10"
 toml = "0.8"
