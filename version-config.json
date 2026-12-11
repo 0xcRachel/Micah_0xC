@@ -1,6 +1,6 @@
 {
   "minimum_version": "0.1.0",
-  "latest_version": "2.0.0",
+  "latest_version": "2.0.1",
   "download_url": "https://github.com/0xcRachel/Micah_0xC/releases/latest",
-  "release_notes": "2.0.0: resilient mapping core (appid -> depot -> manifest GID -> key -> depotcache), typed errors and end-to-end Result, pooled HTTP client with retry/backoff and per-host circuit breaker, TTL disk cache with atomic writes, single-pass depotcache scan, cached live GIDs with house-bundle fallback, typed IPC with timeout/retry/dedupe, per-tab React components with error boundary, stricter manifest validation."
+  "release_notes": "2.0.1: fix DLL install/removal escalation, Steam restart no longer blocks the runtime, installable no longer requires an app token, status tab renders again"
 }

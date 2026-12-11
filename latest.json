@@ -1,11 +1,11 @@
 {
-  "version": "2.0.0",
-  "notes": "Micah 0xC v2.0.0 - resilient mapping core (appid -> depot -> manifest GID -> key -> depotcache), typed errors end-to-end, pooled HTTP with retry/backoff and per-host circuit breaker, TTL disk cache, single-pass depotcache scan, cached live GIDs with house-bundle fallback, typed IPC with timeout/retry/dedupe, split per-tab UI with error boundary, stricter manifest validation, rebuilt DLL 2.0.0.",
-  "pub_date": "2026-11-29T08:09:42Z",
+  "version": "2.0.1",
+  "notes": "fix DLL install/removal escalation, Steam restart no longer blocks the runtime, installable no longer requires an app token, status tab renders again",
+  "pub_date": "2026-12-11T03:40:27Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRQU0veEFYaE1aUy9FN2pnRldJYjFvVGUvNzRadDgwbEJ3RTJJVko5WEtHWGdkQURQWUxGZXQ1TDdkaDgwUkVRNUNSUk1WZmluaVlMWFNvSHk1T0J2KzgxMjFVQmpLUXdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTM5NzgyCWZpbGU6TWljYWhfMHhDXzIuMC4wX3g2NC1zZXR1cC5leGUKb1FJUlFnTGY0bkw0d3k5RmRPV1lUWUY4aVd0cUltUWZsUS9mb2FsMGR1dVlvaFFrN2VLRU9NeDZ5dEpSRjFOd21hTUVGSklCQmo5dWtWb3JheDhZQmc9PQo=",
-      "url": "https://github.com/0xcRachel/Micah_0xC/releases/download/v2.0.0/Micah_0xC_2.0.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRQU0veEFYaE1aUzV0ZE1lSFVGcUZENWRMbURVVGZOcC9vWkljMWs2cmF1YzNYb1QvUmREenkwd0t1b0Zia3RmT3pRVWJPaGQ0MU95NWduRUxNSFdhUThWU0k2UUhNc2dBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTYwNDA3CWZpbGU6TWljYWhfMHhDXzIuMC4xX3g2NC1zZXR1cC5leGUKRjFIdnJycDE0R2hYMFh1STFsa2JTWVBiSWlGV2tIZGZ0K3JrS01xb2NWMEFMbUZLMTdMOWFBaTd0clZESFNkbGZ0eDljTlVEVDhnS056NVFhUFJOREE9PQo=",
+      "url": "https://github.com/0xcRachel/Micah_0xC/releases/download/v2.0.1/Micah_0xC_2.0.1_x64-setup.exe"
     }
   }
 }

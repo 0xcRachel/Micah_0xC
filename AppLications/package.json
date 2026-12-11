@@ -1,6 +1,6 @@
 {
   "name": "AppLications",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,9 @@
     "dev": "rsbuild --open",
     "preview": "rsbuild preview",
     "version": "node scripts/bump-version.js",
-    "release": "node scripts/bump-version.js minor --build"
+    "release": "node scripts/bump-version.js minor --build",
+    "tauri": "tauri",
+    "release:build": "npx tauri build"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
