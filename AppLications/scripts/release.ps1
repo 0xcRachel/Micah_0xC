@@ -48,8 +48,13 @@ param(
     [switch]$Draft
 )
 
-$ErrorActionPreference = 'Stop'
+# Continue, khong phai Stop: gh ghi tien do va loi thuong (release not found,
+# dang upload) ra stderr, va PowerShell 5.1 bien moi dong stderr cua lenh native
+# thanh loi terminating — script se chet giua luc phat hanh du build da xong.
+# Bu lai, moi buoc deu kiem exit code / Test-Path bang tay.
+$ErrorActionPreference = 'Continue'
 Set-StrictMode -Version Latest
+$LASTEXITCODE = 0
 
 $Root = Split-Path -Parent $PSScriptRoot
 $RepoRoot = Split-Path -Parent $Root
@@ -68,31 +73,6 @@ function Fail([string]$Text) {
     exit 1
 }
 
-# gh ghi tien do va loi thuong (release not found, dang upload...) ra stderr.
-# Voi $ErrorActionPreference='Stop', PowerShell bien moi dong stderr cua lenh
-# native thanh loi terminating — script chet giua luc phat hanh du build da xong.
-# Moi lenh gh chay trong khoi Continue, con lai van Stop.
-function Gh {
-    param(
-        [switch]$Quiet,
-        [Parameter(ValueFromRemainingArguments = $true)] $GhArgs
-    )
-    $prev = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-        if ($Quiet) {
-            & gh @GhArgs 2>&1 | Out-Null
-        }
-        else {
-            & gh @GhArgs 2>&1 | ForEach-Object { Write-Host "    $_" }
-        }
-    }
-    finally {
-        $script:GhExit = $LASTEXITCODE
-        $ErrorActionPreference = $prev
-    }
-}
-
 # --- 0. Kiem tra moi thu truoc khi build 15 phut ---------------------------------
 Step 'Kiem tra cong cu'
 
@@ -102,8 +82,8 @@ if (-not (Test-Path $TauriConf)) { Fail "Khong thay $TauriConf" }
 if (-not (Test-Path $KeyFile)) { Fail "Khong thay khoa ky: $KeyFile" }
 if (-not (Test-Path $PassFile)) { Fail "Khong thay mat khau khoa: $PassFile" }
 
-Gh -Quiet auth status
-if ($script:GhExit -ne 0) { Fail 'gh chua dang nhap. Chay: gh auth login' }
+gh auth status *> $null
+if ($LASTEXITCODE -ne 0) { Fail 'gh chua dang nhap. Chay: gh auth login' }
 
 # pubkey trong tauri.conf.json phai khop khoa dang dung, neu khong updater
 # tu choi artifact ngay tren may nguoi dung chu khong bao loi o day.
@@ -188,6 +168,7 @@ try {
 
     $LatestJson = Join-Path $RepoRoot 'latest.json'
     $Latest = Get-Content $LatestJson -Raw | ConvertFrom-Json
+    if (-not $Latest) { Fail "khong doc duoc $LatestJson" }
     if ($Latest.version -ne $Resolved) { Fail "latest.json version $($Latest.version) != $Resolved" }
     $SigInFeed = $Latest.platforms.'windows-x86_64'.signature
     if (-not $SigInFeed) { Fail 'latest.json chua co signature - updater se tu choi.' }
@@ -202,20 +183,20 @@ try {
     if ($Msi) { $Assets += $Msi.FullName }
     $Assets += $LatestJson
 
-    Gh -Quiet release view $Tag
-    if ($script:GhExit -eq 0) {
+    gh release view $Tag *> $null
+    if ($LASTEXITCODE -eq 0) {
         Write-Host "  release $Tag da ton tai - upload de len asset cu" -ForegroundColor Yellow
-        Gh release upload $Tag @Assets --clobber
-        if ($script:GhExit -ne 0) { Fail 'gh release upload that bai.' }
-        Gh release edit $Tag --title "Micah 0xC $Resolved" --latest
-        if ($script:GhExit -ne 0) { Fail 'gh release edit that bai.' }
+        gh release upload $Tag @Assets --clobber
+        if ($LASTEXITCODE -ne 0) { Fail 'gh release upload that bai.' }
+        gh release edit $Tag --title "Micah 0xC $Resolved" --latest
+        if ($LASTEXITCODE -ne 0) { Fail 'gh release edit that bai.' }
     } else {
         $relArgs = @('release', 'create', $Tag) + $Assets +
             @('--title', "Micah 0xC $Resolved", '--latest')
         if ($Notes) { $relArgs += @('--notes', $Notes) } else { $relArgs += @('--notes', "Micah 0xC $Resolved") }
         if ($Draft) { $relArgs += '--draft' }
-        Gh @relArgs
-        if ($script:GhExit -ne 0) { Fail 'gh release create that bai.' }
+        gh @relArgs
+        if ($LASTEXITCODE -ne 0) { Fail 'gh release create that bai.' }
     }
 
     # --- 7. Xac nhan that: luong tai that tu feed ------------------------------
