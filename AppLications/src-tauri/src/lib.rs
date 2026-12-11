@@ -652,12 +652,19 @@ fn describe_update_error(error: &str) -> String {
 
 #[tauri::command]
 async fn close_steam() -> CommandResult<()> {
-    manager::close_steam()
+    // Graceful shutdown waits up to 20s for Steam to exit. Running that inline
+    // on the async runtime froze every other command in the window, which is
+    // why the button looked dead instead of slow.
+    tauri::async_runtime::spawn_blocking(manager::close_steam)
+        .await
+        .map_err(AppError::from)?
 }
 
 #[tauri::command]
 async fn restart_steam(steam_dir: String) -> CommandResult<()> {
-    manager::restart_steam(steam_dir)
+    tauri::async_runtime::spawn_blocking(move || manager::restart_steam(steam_dir))
+        .await
+        .map_err(AppError::from)?
 }
 
 #[tauri::command]

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Spinner } from './ui.jsx';
+import { Led, Spinner } from './ui.jsx';
 
 // ==================== TAB: STATUS ====================
 

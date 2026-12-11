@@ -32,8 +32,13 @@ const useToast = () => {
 };
 
 // Normalize a Rust/JS error into a short, single-line toast message.
+// AppError serialises as { code, message, detail }; `detail` is where the
+// useful part lives for elevated-copy failures, so it rides along when it adds
+// information the message does not already carry.
 const toastError = (show, prefix, err, ms = 6000) => {
   let msg = String(err?.message ?? err ?? 'Unknown error').trim();
+  const detail = typeof err?.detail === 'string' ? err.detail.trim() : '';
+  if (detail && !msg.includes(detail)) msg = `${msg} (${detail})`;
   msg = msg.split('\n')[0];
   if (msg.length > 140) msg = `${msg.slice(0, 137)}…`;
   show(prefix ? `${prefix}: ${msg}` : msg, 'error', ms);

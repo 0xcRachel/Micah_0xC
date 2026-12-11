@@ -24,7 +24,6 @@ pub mod code {
     pub const PARSE: &str = "parse";
     pub const IO: &str = "io";
     pub const NOT_FOUND: &str = "not_found";
-    #[allow(dead_code)]
     pub const BUSY: &str = "busy";
     pub const INTERNAL: &str = "internal";
 }

@@ -478,6 +478,180 @@ fn missing_resources(assets_dir: Option<&Path>) -> Vec<String> {
 
 // ==================== DLL INSTALL / REMOVE ====================
 
+// Windows error codes from the raw OS error. These are the ones that take a
+// different repair path than a plain "I/O failed" message:
+//   5  ERROR_ACCESS_DENIED      - the process is not elevated (Program Files)
+//   32 ERROR_SHARING_VIOLATION  - Steam holds the DLL open
+//   33 ERROR_LOCK_VIOLATION     - the loader has the image mapped
+#[cfg(windows)]
+const ERROR_ACCESS_DENIED: i32 = 5;
+#[cfg(windows)]
+const ERROR_SHARING_VIOLATION: i32 = 32;
+#[cfg(windows)]
+const ERROR_LOCK_VIOLATION: i32 = 33;
+
+fn is_denied(err: &std::io::Error) -> bool {
+    #[cfg(windows)]
+    {
+        matches!(
+            err.raw_os_error(),
+            Some(ERROR_ACCESS_DENIED)
+        ) || err.kind() == std::io::ErrorKind::PermissionDenied
+    }
+    #[cfg(not(windows))]
+    {
+        err.kind() == std::io::ErrorKind::PermissionDenied
+    }
+}
+
+fn is_locked(err: &std::io::Error) -> bool {
+    #[cfg(windows)]
+    {
+        matches!(
+            err.raw_os_error(),
+            Some(ERROR_SHARING_VIOLATION) | Some(ERROR_LOCK_VIOLATION)
+        )
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+fn steam_lock_error(name: &str, err: &std::io::Error) -> AppError {
+    AppError::new(
+        code::BUSY,
+        format!("{name} is open in Steam ({err}). Close Steam, then retry."),
+    )
+}
+
+/// Copy one DLL into the Steam root, escalating only when Windows says the
+/// write was denied. A lock violation means Steam still has the image mapped —
+/// elevation cannot fix that, so it gets its own message.
+fn copy_dll_into_steam(src: &Path, dst: &Path, name: &str) -> Result<()> {
+    match fs::copy(src, dst) {
+        Ok(_) => {}
+        Err(err) if is_locked(&err) => return Err(steam_lock_error(name, &err)),
+        Err(err) if is_denied(&err) => {
+            elevated_file_op(ElevatedOp::Copy {
+                src,
+                dst,
+            })
+            .map_err(|detail| {
+                AppError::new(
+                    code::BUSY,
+                    format!("copying {name} into the Steam folder needs administrator rights"),
+                )
+                .with_detail(detail)
+            })?;
+        }
+        Err(err) => {
+            return Err(AppError::io(format!(
+                "failed to copy {name} from {}: {err}",
+                display_path(src)
+            )))
+        }
+    }
+    // Fail closed: a silent partial copy would leave a broken proxy behind.
+    if !dst.is_file() {
+        return Err(AppError::io(format!(
+            "{name} was not written to {}",
+            display_path(dst)
+        )));
+    }
+    Ok(())
+}
+
+fn remove_dll_from_steam(path: &Path, name: &str) -> Result<()> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) if is_locked(&err) => Err(steam_lock_error(name, &err)),
+        Err(err) if is_denied(&err) => elevated_file_op(ElevatedOp::Remove {
+            path,
+        })
+        .map_err(|detail| {
+            AppError::new(
+                code::BUSY,
+                format!("removing {name} from the Steam folder needs administrator rights"),
+            )
+            .with_detail(detail)
+        })
+        .and_then(|()| {
+            if path.exists() {
+                Err(AppError::io(format!("{name} is still present after removal")))
+            } else {
+                Ok(())
+            }
+        }),
+        Err(err) => Err(AppError::io(format!("failed to remove {name}: {err}"))),
+    }
+}
+
+enum ElevatedOp<'a> {
+    Copy {
+        src: &'a Path,
+        dst: &'a Path,
+    },
+    Remove {
+        path: &'a Path,
+    },
+}
+
+/// Runs the file operation in an elevated PowerShell child and waits for it.
+/// Only reached after a normal in-process write was denied, so the UAC prompt
+/// the user sees lines up with the action they just clicked.
+#[cfg(windows)]
+fn elevated_file_op(op: ElevatedOp<'_>) -> std::result::Result<(), String> {
+    fn ps_quote(value: &str) -> String {
+        value.replace('\'', "''")
+    }
+    let inner = match op {
+        ElevatedOp::Copy {
+            src,
+            dst,
+        } => format!(
+            "Copy-Item -LiteralPath '{}' -Destination '{}' -Force",
+            ps_quote(&display_path(src)),
+            ps_quote(&display_path(dst))
+        ),
+        ElevatedOp::Remove {
+            path,
+        } => format!(
+            "Remove-Item -LiteralPath '{}' -Force",
+            ps_quote(&display_path(path))
+        ),
+    };
+    let outer = format!(
+        "$p = Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru \
+         -WindowStyle Hidden -ArgumentList '-NoProfile','-NonInteractive','-Command','{}'; \
+         exit $p.ExitCode",
+        ps_quote(&inner)
+    );
+    let output = hidden_command("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &outer])
+        .output()
+        .map_err(|err| err.to_string())?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let message = stderr
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("elevated operation failed");
+    if message.contains("canceled by the user") || message.contains("cancelled by the user") {
+        return Err("elevation request was cancelled".to_string());
+    }
+    Err(message.to_string())
+}
+
+#[cfg(not(windows))]
+fn elevated_file_op(_op: ElevatedOp<'_>) -> std::result::Result<(), String> {
+    Err("elevation is only implemented on Windows".to_string())
+}
+
 pub fn install_dlls_from_dir<P: AsRef<Path>, Q: AsRef<Path>>(
     steam_dir: P,
     assets_dir: Q,
@@ -486,10 +660,18 @@ pub fn install_dlls_from_dir<P: AsRef<Path>, Q: AsRef<Path>>(
     let assets_dir = assets_dir.as_ref();
     let missing = missing_resources(Some(assets_dir));
     if !missing.is_empty() {
-        return Err(format!(
-            "Missing bundled DLL resources: {}",
-            missing.join(", ")
-        ).into());
+        return Err(AppError::new(
+            code::NOT_FOUND,
+            format!("Missing bundled DLL resources: {}", missing.join(", ")),
+        ));
+    }
+    // A running Steam has Micah_Mode.dll mapped. Copying over it fails with a
+    // sharing violation, so say that up front instead of half-writing files.
+    if is_steam_running() {
+        return Err(AppError::new(
+            code::BUSY,
+            "Steam is running. Close Steam before installing DLLs.",
+        ));
     }
 
     let mut manifest = InstallManifest {
@@ -498,7 +680,7 @@ pub fn install_dlls_from_dir<P: AsRef<Path>, Q: AsRef<Path>>(
     for name in DLL_NAMES {
         let src = assets_dir.join(name);
         let dst = steam_dir.join(name);
-        fs::copy(&src, &dst).map_err(|err| format!("Failed to copy {}: {}", name, err))?;
+        copy_dll_into_steam(&src, &dst, name)?;
         manifest.dlls.insert(name.to_string(), file_hash(&dst)?);
     }
     write_manifest(&steam_dir, &manifest)
@@ -506,16 +688,32 @@ pub fn install_dlls_from_dir<P: AsRef<Path>, Q: AsRef<Path>>(
 
 pub fn remove_dlls_from_dir<P: AsRef<Path>>(steam_dir: P) -> Result<()> {
     let steam_dir = validate_steam_dir(steam_dir)?;
-    let manifest = read_manifest(&steam_dir)?;
-    for (name, expected_hash) in manifest.dlls {
+    if is_steam_running() {
+        return Err(AppError::new(
+            code::BUSY,
+            "Steam is running. Close Steam before removing DLLs.",
+        ));
+    }
+    // The manifest only lists what this app installed. A user who imported an
+    // older build has no matching hash, so the names are the source of truth —
+    // an unremovable DLL that "removed successfully" is the worse outcome.
+    let mut names: Vec<String> = read_manifest(&steam_dir)
+        .map(|manifest| manifest.dlls.into_keys().collect())
+        .unwrap_or_default();
+    for name in DLL_NAMES {
+        if !names.iter().any(|existing| existing == name) {
+            names.push(name.to_string());
+        }
+    }
+    for name in names {
         let path = steam_dir.join(&name);
-        if path.exists() && file_hash(&path).ok() == Some(expected_hash) {
-            fs::remove_file(path).map_err(AppError::from)?;
+        if path.exists() {
+            remove_dll_from_steam(&path, &name)?;
         }
     }
     let manifest_path = steam_dir.join(INSTALL_MANIFEST);
-    if manifest_path.exists() {
-        fs::remove_file(manifest_path).map_err(AppError::from)?;
+    if manifest_path.exists() && fs::remove_file(&manifest_path).is_err() {
+        remove_dll_from_steam(&manifest_path, INSTALL_MANIFEST)?;
     }
     Ok(())
 }
@@ -914,7 +1112,11 @@ const FORCE_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(6);
 const RELAUNCH_SETTLE_DELAY: Duration = Duration::from_millis(1200);
 
 pub fn close_steam() -> Result<()> {
-    shutdown_steam(None)?;
+    // A detected install lets the shutdown go through steam.exe -shutdown,
+    // which is the reliable path. The steam://exit URI depends on a registered
+    // protocol handler and silently does nothing when that is broken.
+    let detected = detect_steam_dir().ok().flatten();
+    shutdown_steam(detected.as_deref())?;
     Ok(())
 }
 
@@ -925,11 +1127,37 @@ pub fn restart_steam<P: AsRef<Path>>(steam_dir: P) -> Result<()> {
     // instance's locks/children are still being torn down will stall on
     // startup and appear unresponsive.
     thread::sleep(RELAUNCH_SETTLE_DELAY);
-    hidden_command(steam_dir.join("steam.exe"))
-        .current_dir(steam_dir)
-        .spawn()
-        .map_err(AppError::from)?;
-    Ok(())
+    launch_steam(&steam_dir)
+}
+
+fn launch_steam(steam_dir: &Path) -> Result<()> {
+    let exe = steam_dir.join("steam.exe");
+    if !exe.is_file() {
+        return Err(AppError::invalid(format!(
+            "steam.exe is missing from {}",
+            display_path(steam_dir)
+        )));
+    }
+    match hidden_command(&exe).current_dir(steam_dir).spawn() {
+        Ok(_) => Ok(()),
+        Err(direct_err) => {
+            // A non-elevated app cannot start an exe that lives in a folder it
+            // cannot execute from. Fall back to the shell/URI launcher before
+            // reporting the failure.
+            let fallback = hidden_command("cmd").args([
+                "/C",
+                "start",
+                "",
+                "steam://open/main",
+            ]).spawn();
+            match fallback {
+                Ok(_) => Ok(()),
+                Err(_) => Err(AppError::io(format!(
+                    "cannot launch steam.exe: {direct_err}"
+                ))),
+            }
+        }
+    }
 }
 
 fn shutdown_steam(steam_dir: Option<&Path>) -> Result<()> {
@@ -4216,11 +4444,41 @@ pub async fn prepare_install(
         }
     };
     if read_game_lua(&steam, appid).is_err() {
-        report.blockers.push(format!("G-{appid}.lua not found — import Lua first"));
-        report.steps.push("lua: missing".into());
-        return Ok(report);
+        // No local Lua is not a dead end: the house bundle carries one for most
+        // appids. Pulling it here means "Install" works on a fresh machine
+        // instead of sending the user to Fix Lua first.
+        let node = config::resolve_node_base(node_base_url);
+        let bundle = providers::fetch_bundle(&node, appid).await;
+        match providers::lua_text(appid, &node, bundle.as_ref()).await {
+            Some((text, source)) => {
+                let (text, removed_junk) = purge_invalid_gid_pins(&text);
+                if removed_junk > 0 {
+                    report.warnings.push(format!(
+                        "removed {removed_junk} invalid manifest pin(s) from pulled Lua"
+                    ));
+                }
+                let lua_path = lua_dir(&steam).join(format!("G-{appid}.lua"));
+                if let Some(parent) = lua_path.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                std::fs::write(&lua_path, text).map_err(|err| {
+                    AppError::io(format!("cannot write {}: {err}", display_path(&lua_path)))
+                })?;
+                report
+                    .steps
+                    .push(format!("lua: pulled from {}", source.label()));
+            }
+            None => {
+                report.blockers.push(format!(
+                    "G-{appid}.lua not found — no source has it (import Lua or run Fix Lua)"
+                ));
+                report.steps.push("lua: missing".into());
+                return Ok(report);
+            }
+        }
+    } else {
+        report.steps.push("lua: present".into());
     }
-    report.steps.push("lua: present".into());
     match seed_manifests(steam_dir, appid, node_base_url).await {
         Ok(seed) => {
             report.steps.push(format!(
