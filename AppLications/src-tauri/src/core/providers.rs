@@ -217,8 +217,26 @@ pub struct BundleDepot {
 #[allow(dead_code)]
 pub struct BundleMirror {
     pub live_gid: String,
+    /// GID mà file thật sự thuộc về. Khác `live_gid` khi server chéo sang bản
+    /// vault cũ hơn; thiếu trường này thì coi như bằng `live_gid`.
+    #[serde(default)]
+    pub manifest_gid: Option<String>,
     pub mirror_url: String,
     pub mirror_ok: bool,
+}
+
+impl BundleMirror {
+    /// GID để đặt tên `{depot}_{gid}.manifest` và để pin vào Lua.
+    ///
+    /// Không dùng `live_gid` trần: với depot đã pin, server trả file của bản
+    /// pin còn steamcmd.net trả GID mới hơn — đặt tên theo GID mới sẽ ra file
+    /// sai tên và pin sai, Steam trả 401.
+    pub fn file_gid(&self) -> &str {
+        match self.manifest_gid.as_deref() {
+            Some(gid) if !gid.trim().is_empty() => gid.trim(),
+            _ => self.live_gid.trim(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -317,6 +335,12 @@ pub async fn fetch_bundle(node_base: &str, appid: u32) -> Option<BundlePayload> 
                         k.clone(),
                         BundleMirror {
                             live_gid: v.get("live_gid")?.as_str()?.to_string(),
+                            manifest_gid: v
+                                .get("manifest_gid")
+                                .and_then(|x| x.as_str())
+                                .map(str::trim)
+                                .filter(|gid| super::mapping::is_valid_gid(gid))
+                                .map(str::to_string),
                             mirror_url: v
                                 .get("mirror_url")
                                 .and_then(|x| x.as_str())

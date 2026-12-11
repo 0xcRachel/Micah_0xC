@@ -4163,40 +4163,48 @@ async fn resolve_mirror_urls(
     live: &[(u32, String)],
     node_base_url: Option<&str>,
 ) -> Vec<(u32, String, String)> {
-    let mut table: std::collections::HashMap<u32, String> = std::collections::HashMap::new();
+    // depot -> (gid của file, url). GID KHÔNG lấy từ steamcmd.net khi server
+    // đã trả file: depot đã pin có bản vault cũ hơn bản live, nên GID phải theo
+    // file. Đây chính là chỗ "chéo sang" từ chỉ mục sang file thật.
+    let mut table: std::collections::HashMap<u32, (String, String)> =
+        std::collections::HashMap::new();
 
     let base = config::resolve_node_base(node_base_url);
     if let Some(bundle) = providers::fetch_bundle(&base, appid).await {
-        for (depot_id, _) in live {
-            if let Some(url) = bundle
+        for (depot_id, live_gid) in live {
+            if let Some(entry) = bundle
                 .mirrors
                 .get(&depot_id.to_string())
                 .filter(|entry| entry.mirror_ok && !entry.mirror_url.is_empty())
-                .map(|entry| entry.mirror_url.clone())
             {
-                table.insert(*depot_id, url);
+                let gid = entry.file_gid();
+                let gid = if mapping::is_valid_gid(gid) {
+                    gid.to_string()
+                } else {
+                    live_gid.clone()
+                };
+                table.insert(*depot_id, (gid, entry.mirror_url.clone()));
             }
         }
     }
 
     for (depot_id, gid) in live {
-        table
-            .entry(*depot_id)
-            .or_insert_with(|| hub3_raw_url(appid, *depot_id, gid));
+        table.entry(*depot_id).or_insert_with(|| {
+            (gid.clone(), hub3_raw_url(appid, *depot_id, gid))
+        });
     }
 
     // One concurrent HEAD pass, capped so a 200-depot game cannot open 200
     // sockets at once.
     let mut join_set: tokio::task::JoinSet<(u32, String, String)> = tokio::task::JoinSet::new();
     let permits = std::sync::Arc::new(tokio::sync::Semaphore::new(MIRROR_PROBE_CONCURRENCY));
-    for (depot_id, gid) in live {
+    for (depot_id, _) in live {
         let depot_id = *depot_id;
-        let url = table.get(&depot_id).cloned().unwrap_or_default();
-        let gid = gid.clone();
+        let (gid, url) = table.get(&depot_id).cloned().unwrap_or_default();
         let permits = permits.clone();
         join_set.spawn(async move {
             let _permit = permits.acquire_owned().await.ok();
-            let ok = net::head_ok(&url).await;
+            let ok = !url.is_empty() && net::head_ok(&url).await;
             (depot_id, gid, if ok { url } else { String::new() })
         });
     }
