@@ -13,7 +13,12 @@ const Spinner = () => <span className="sm-spinner" aria-label="loading" />;
 const Toast = ({ message, type }) =>
   message ? (
     <div className="sm-toast-wrap">
-      <div className={`sm-toast ${type}`}>{message}</div>
+      <div
+        className={`sm-toast ${type}${message.includes('\n') ? ' multi' : ''}`}
+        style={{ whiteSpace: 'pre-line' }}
+      >
+        {message}
+      </div>
     </div>
   ) : null;
 
@@ -31,17 +36,39 @@ const useToast = () => {
   return { toast, show };
 };
 
-// Normalize a Rust/JS error into a short, single-line toast message.
+// Normalize a Rust/JS error into a toast message.
+//
 // AppError serialises as { code, message, detail }; `detail` is where the
 // useful part lives for elevated-copy failures, so it rides along when it adds
 // information the message does not already carry.
-const toastError = (show, prefix, err, ms = 6000) => {
+//
+// Kept multi-line on purpose. Install blockers arrive as a list — "depot
+// 1245621 has no manifest, depot 1245622 has no key, …" — and dropping all but
+// the first line told the user nothing they could act on. Up to MAX_LINES are
+// kept, long toasts stay up longer, and anything past the cap is counted rather
+// than silently truncated.
+const TOAST_MAX_LINES = 5;
+
+const toastError = (show, prefix, err, ms) => {
   let msg = String(err?.message ?? err ?? 'Unknown error').trim();
   const detail = typeof err?.detail === 'string' ? err.detail.trim() : '';
   if (detail && !msg.includes(detail)) msg = `${msg} (${detail})`;
-  msg = msg.split('\n')[0];
-  if (msg.length > 140) msg = `${msg.slice(0, 137)}…`;
-  show(prefix ? `${prefix}: ${msg}` : msg, 'error', ms);
+
+  const lines = msg
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  let body = lines.slice(0, TOAST_MAX_LINES).join('\n');
+  const dropped = lines.length - TOAST_MAX_LINES;
+  if (dropped > 0) body += `\n… +${dropped} more`;
+  if (body.length > 600) body = `${body.slice(0, 597)}…`;
+
+  const text = prefix ? `${prefix}: ${body}` : body;
+  // Long or multi-line toasts need time to read; 6 s is not enough for four
+  // depot blockers at 13px. Scale with length, capped so it never sticks.
+  const duration = ms ?? Math.min(6000 + text.length * 25, 16000);
+  show(text, 'error', duration);
 };
 
 const prefersReducedMotion = () =>

@@ -64,6 +64,8 @@ const TabGames = ({ steamDir, show, games, gamesLoading, refreshGames }) => {
   };
 
   // ── Readiness: Lua + manifest cache + key enough to actually install? ──
+  // Every blocker is reported. Showing only the first two hid the reason a game
+  // stayed orange when the first two were the harmless ones.
   const checkReady = async (g) => {
     const key = String(g.appid);
     setCheckingReady(key);
@@ -71,7 +73,10 @@ const TabGames = ({ steamDir, show, games, gamesLoading, refreshGames }) => {
       const res = await api.checkInstallReady(g.appid, { steamDir });
       setReadiness(prev => ({ ...prev, [key]: res }));
       if (res.ready) show(`${g.name}: ready to install ✓`, 'success');
-      else show(`${g.name}: ${res.state} — ${res.blockers.slice(0, 2).join(' · ') || 'missing something'}`, 'error', 6000);
+      else {
+        const list = res.blockers.length ? res.blockers : ['missing something'];
+        show(`${g.name} — ${res.state}\n${list.map(b => `· ${b}`).join('\n')}`, 'error');
+      }
     } catch (e) { toastError(show, 'Check readiness', e); }
     finally { setCheckingReady(null); }
   };
@@ -527,11 +532,23 @@ const TabGames = ({ steamDir, show, games, gamesLoading, refreshGames }) => {
                         </button>
                       );
                       const color = r.ready ? '#3dd68c' : r.state === 'READY' ? '#3dd68c' : '#ff9d5c';
-                      const label = r.ready ? 'Ready ✓' : r.state.replace('_', ' ');
+                      const label = r.ready ? 'Ready ✓' : r.state.replace(/_/g, ' ');
+                      const blocked = (r.blockers || []).length;
                       return (
-                        <span className="sm-btn" style={{ padding: '6px 10px', fontSize: 11, background: r.ready ? 'rgba(61,214,140,0.12)' : 'rgba(255,157,92,0.12)', borderColor: color, color, cursor: 'default' }} title={r.blockers.join('\n') || 'Ready'}>
-                          {label}
-                        </span>
+                        <button
+                          className="sm-btn"
+                          style={{ padding: '6px 10px', fontSize: 11, background: r.ready ? 'rgba(61,214,140,0.12)' : 'rgba(255,157,92,0.12)', borderColor: color, color }}
+                          title={r.blockers.join('\n') || 'Ready'}
+                          onClick={() => {
+                            // Readiness is cached after the first check, so the pill
+                            // carries the blockers — clicking it must not silently
+                            // do nothing when a game is orange.
+                            if (!blocked) { show(`${g.name}: ready to install ✓`, 'success'); return; }
+                            show(`${g.name} — ${r.state}\n${r.blockers.map(b => `· ${b}`).join('\n')}`, 'error');
+                          }}
+                        >
+                          {label}{blocked ? ` · ${blocked} blocker${blocked > 1 ? 's' : ''}` : ''}
+                        </button>
                       );
                     })()}
                     <button

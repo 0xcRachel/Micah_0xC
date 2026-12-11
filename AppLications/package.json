@@ -8,7 +8,7 @@
     "dev": "rsbuild --open",
     "preview": "rsbuild preview",
     "version": "node scripts/bump-version.js",
-    "release": "node scripts/bump-version.js minor --build",
+    "ship": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1",
     "tauri": "tauri",
     "release:build": "npx tauri build"
   },

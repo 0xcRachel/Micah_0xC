@@ -449,6 +449,16 @@
 .sm-toast.error { border-color: #e05555; color: #e05555; }
 .sm-toast.success { border-color: var(--led-color); color: var(--led-color); }
 
+/* Multi-line toasts (install blockers arrive as a list — centring them made
+   a four-item list look like one long sentence). */
+.sm-toast.multi {
+  text-align: left;
+  align-items: flex-start;
+  max-width: min(560px, 90vw);
+  line-height: 1.45;
+  padding: 12px 16px;
+}
+
 /* ── Inline scanning hint (kept visible during re-scans) ─────── */
 .sm-scanning-hint {
   display: flex;
