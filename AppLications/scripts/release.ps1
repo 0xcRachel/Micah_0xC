@@ -68,6 +68,31 @@ function Fail([string]$Text) {
     exit 1
 }
 
+# gh ghi tien do va loi thuong (release not found, dang upload...) ra stderr.
+# Voi $ErrorActionPreference='Stop', PowerShell bien moi dong stderr cua lenh
+# native thanh loi terminating — script chet giua luc phat hanh du build da xong.
+# Moi lenh gh chay trong khoi Continue, con lai van Stop.
+function Gh {
+    param(
+        [switch]$Quiet,
+        [Parameter(ValueFromRemainingArguments = $true)] $GhArgs
+    )
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        if ($Quiet) {
+            & gh @GhArgs 2>&1 | Out-Null
+        }
+        else {
+            & gh @GhArgs 2>&1 | ForEach-Object { Write-Host "    $_" }
+        }
+    }
+    finally {
+        $script:GhExit = $LASTEXITCODE
+        $ErrorActionPreference = $prev
+    }
+}
+
 # --- 0. Kiem tra moi thu truoc khi build 15 phut ---------------------------------
 Step 'Kiem tra cong cu'
 
@@ -77,8 +102,8 @@ if (-not (Test-Path $TauriConf)) { Fail "Khong thay $TauriConf" }
 if (-not (Test-Path $KeyFile)) { Fail "Khong thay khoa ky: $KeyFile" }
 if (-not (Test-Path $PassFile)) { Fail "Khong thay mat khau khoa: $PassFile" }
 
-gh auth status *> $null
-if ($LASTEXITCODE -ne 0) { Fail 'gh chua dang nhap. Chay: gh auth login' }
+Gh -Quiet auth status
+if ($script:GhExit -ne 0) { Fail 'gh chua dang nhap. Chay: gh auth login' }
 
 # pubkey trong tauri.conf.json phai khop khoa dang dung, neu khong updater
 # tu choi artifact ngay tren may nguoi dung chu khong bao loi o day.
@@ -177,20 +202,20 @@ try {
     if ($Msi) { $Assets += $Msi.FullName }
     $Assets += $LatestJson
 
-    $existing = gh release view $Tag *> $null 2>&1
-    if ($LASTEXITCODE -eq 0) {
+    Gh -Quiet release view $Tag
+    if ($script:GhExit -eq 0) {
         Write-Host "  release $Tag da ton tai - upload de len asset cu" -ForegroundColor Yellow
-        gh release upload $Tag @Assets --clobber
-        if ($LASTEXITCODE -ne 0) { Fail 'gh release upload that bai.' }
-        gh release edit $Tag --title "Micah 0xC $Resolved" --latest
-        if ($LASTEXITCODE -ne 0) { Fail 'gh release edit that bai.' }
+        Gh release upload $Tag @Assets --clobber
+        if ($script:GhExit -ne 0) { Fail 'gh release upload that bai.' }
+        Gh release edit $Tag --title "Micah 0xC $Resolved" --latest
+        if ($script:GhExit -ne 0) { Fail 'gh release edit that bai.' }
     } else {
         $relArgs = @('release', 'create', $Tag) + $Assets +
             @('--title', "Micah 0xC $Resolved", '--latest')
         if ($Notes) { $relArgs += @('--notes', $Notes) } else { $relArgs += @('--notes', "Micah 0xC $Resolved") }
         if ($Draft) { $relArgs += '--draft' }
-        gh @relArgs
-        if ($LASTEXITCODE -ne 0) { Fail 'gh release create that bai.' }
+        Gh @relArgs
+        if ($script:GhExit -ne 0) { Fail 'gh release create that bai.' }
     }
 
     # --- 7. Xac nhan that: luong tai that tu feed ------------------------------

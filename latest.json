@@ -1,11 +1,11 @@
 {
-  "version": "2.0.1",
-  "notes": "fix DLL install/removal escalation, Steam restart no longer blocks the runtime, installable no longer requires an app token, status tab renders again",
-  "pub_date": "2026-12-11T03:40:27Z",
+  "version": "2.0.2",
+  "notes": "toast hien du blocker, chan install khi thieu du lieu depot",
+  "pub_date": "2026-12-11T08:33:23Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRQU0veEFYaE1aUzV0ZE1lSFVGcUZENWRMbURVVGZOcC9vWkljMWs2cmF1YzNYb1QvUmREenkwd0t1b0Zia3RmT3pRVWJPaGQ0MU95NWduRUxNSFdhUThWU0k2UUhNc2dBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTYwNDA3CWZpbGU6TWljYWhfMHhDXzIuMC4xX3g2NC1zZXR1cC5leGUKRjFIdnJycDE0R2hYMFh1STFsa2JTWVBiSWlGV2tIZGZ0K3JrS01xb2NWMEFMbUZLMTdMOWFBaTd0clZESFNkbGZ0eDljTlVEVDhnS056NVFhUFJOREE9PQo=",
-      "url": "https://github.com/0xcRachel/Micah_0xC/releases/download/v2.0.1/Micah_0xC_2.0.1_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRQU0veEFYaE1aUzRGOTJKK3ZKdE9qZ05uZ0FFOUZ6V1NTb0xrbm43b09oeEdieW1pWmFIOFVUYVVMQmM1emJJQ1U5OURlZU16SUVjbm04aGRHdVp4Y2JHY2d1TENvUmdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTc4MDAyCWZpbGU6TWljYWhfMHhDXzIuMC4yX3g2NC1zZXR1cC5leGUKd3plT1FNeHcxb3JjMFBEMlM1SStKSFprMTJ1RTFiaU0ybFFPM2IvS21oeVhPczNCSFVJRkF0cW5abGxlbnkwRlNGM2x6bDRQbjdPQTkxNE9ZK21JQ1E9PQo=",
+      "url": "https://github.com/0xcRachel/Micah_0xC/releases/download/v2.0.2/Micah_0xC_2.0.2_x64-setup.exe"
     }
   }
 }
