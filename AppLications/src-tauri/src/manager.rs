@@ -4487,6 +4487,19 @@ pub async fn prepare_install(
                 seed.already_cached.len(),
                 seed.missing.len()
             ));
+            // Một app có Lua nhưng KHÔNG có depot nào trong DB sẽ không có gì để
+            // mount, mà cũng không sinh blocker nào — Install chạy xong, Steam
+            // treo ở 0% và người dùng không biết vì sao. Chặn tại đây.
+            let depot_total = seed.seeded.len()
+                + seed.already_cached.len()
+                + seed.missing.len()
+                + seed.no_key.len();
+            if depot_total == 0 {
+                report.blockers.push(format!(
+                    "app {appid} has no depot rows in the house DB — Steam has nothing to mount. Run Fix Data (enrich) for this app, then Install"
+                ));
+                report.steps.push("seed: no depots known".into());
+            }
             for d in &seed.missing {
                 report.blockers.push(format!(
                     "no mirror serves a manifest for depot {d} — Steam must fetch it with a live code (retry when providers recover), then Install"
