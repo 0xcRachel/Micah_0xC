@@ -218,3 +218,8 @@ finally {
     Remove-Item Env:\TAURI_SIGNING_PRIVATE_KEY -ErrorAction SilentlyContinue
     Remove-Item Env:\TAURI_SIGNING_PRIVATE_KEY_PASSWORD -ErrorAction SilentlyContinue
 }
+
+# Thoat 0 tuong minh: PowerShell lay $LASTEXITCODE cua lenh native cuoi cung, ma
+# buoc do feed la Invoke-RestMethod (khong native) — exit code de lai la 1 tu lan
+# `gh release view` do tag chua ton tai, du phat hanh da thanh cong.
+exit 0
