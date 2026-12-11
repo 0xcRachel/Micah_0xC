@@ -1,10 +1,10 @@
 {
   "version": "2.0.2",
   "notes": "toast hien du blocker, chan install khi thieu du lieu depot",
-  "pub_date": "2026-12-11T08:33:23Z",
+  "pub_date": "2026-12-11T08:47:36Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRQU0veEFYaE1aUzRGOTJKK3ZKdE9qZ05uZ0FFOUZ6V1NTb0xrbm43b09oeEdieW1pWmFIOFVUYVVMQmM1emJJQ1U5OURlZU16SUVjbm04aGRHdVp4Y2JHY2d1TENvUmdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTc4MDAyCWZpbGU6TWljYWhfMHhDXzIuMC4yX3g2NC1zZXR1cC5leGUKd3plT1FNeHcxb3JjMFBEMlM1SStKSFprMTJ1RTFiaU0ybFFPM2IvS21oeVhPczNCSFVJRkF0cW5abGxlbnkwRlNGM2x6bDRQbjdPQTkxNE9ZK21JQ1E9PQo=",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRQU0veEFYaE1aUy9USGdkbEFvYlhPUDBCVVRnTXV0Q212bHppdElqbWpjT1FLclRXTFdMd25EMUFDTkh6YmQwMWpFT0RRbzM1YnJOY1pPYkNSbHk2VjBDOG1TTHJMMHdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTc4ODU2CWZpbGU6TWljYWhfMHhDXzIuMC4yX3g2NC1zZXR1cC5leGUKcWk2VjlQelBBTzJQdFM0Y3dYaXM0d0svTnZGNHhpVHFiV0c3NU0rcGtmdmZrVkZzTDJUOHJBS1lLUFFuZUNhMVYxQWM3cExadGpFZUFIV3IvS29WQ1E9PQo=",
       "url": "https://github.com/0xcRachel/Micah_0xC/releases/download/v2.0.2/Micah_0xC_2.0.2_x64-setup.exe"
     }
   }
