@@ -39,7 +39,7 @@ const FixJobModal = ({ job, prog, result, jobKind, onClose }) => {
           {prog.total > 1 ? ` · ${prog.done}/${prog.total}` : ''}
         </div>
         <div style={{ height: 8, borderRadius: 4, background: 'rgba(255,255,255,0.08)', overflow: 'hidden', marginBottom: 10 }}>
-          <div style={{ height: '100%', width: `${pct}%`, borderRadius: 4, background: 'var(--led-color, #1a9fff)', transition: 'width 0.2s' }} />
+          <div style={{ height: '100%', width: `${pct}%`, borderRadius: 4, background: 'var(--led-color, #8e74a3)', transition: 'width 0.2s' }} />
         </div>
         <div ref={logRef} className="mono" style={{ fontSize: 11.5, lineHeight: 1.65, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 220, overflow: 'auto', background: 'rgba(0,0,0,0.3)', borderRadius: 6, padding: '8px 10px' }}>
           {prog.log.length ? prog.log.join('\n') : '…'}

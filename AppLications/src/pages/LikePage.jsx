@@ -1,10 +1,27 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
+import { getVersion } from '@tauri-apps/api/app';
 
 const LikePage = ({ onBack }) => {
   const pageRef = useRef(null);
   const contentRef = useRef(null);
+  // Fallback only — the real version comes from the Tauri bundle metadata.
+  const [version, setVersion] = useState('...');
+
+  useEffect(() => {
+    let alive = true;
+    getVersion()
+      .then((v) => {
+        if (alive && v) setVersion(v);
+      })
+      .catch(() => {
+        /* offline / non-tauri: leave the placeholder */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Enter: scale up + fade in
   useGSAP(() => {
@@ -67,13 +84,13 @@ const LikePage = ({ onBack }) => {
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 bg-[var(--text-color)] text-[var(--bg-color)] rounded-2xl px-6 py-3
-              text-sm font-bold tracking-wide hover:bg-[#f4f466ff] hover:text-[var(--text-color)]
+              text-sm font-bold tracking-wide hover:bg-[var(--button-hover-bg)] hover:text-[var(--text-color)]
               transition-all duration-200 cursor-pointer"
           >
             Star on GitHub
           </a>
 
-          <p className="text-xs text-[var(--text-muted)] mt-8 font-mono">v1.0.0</p>
+          <p className="text-xs text-[var(--text-muted)] mt-8 font-mono">v{version}</p>
         </div>
       </div>
     </div>
