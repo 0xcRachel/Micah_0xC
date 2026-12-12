@@ -1,11 +1,11 @@
 {
-  "version": "2.0.2",
-  "notes": "toast hien du blocker, chan install khi thieu du lieu depot",
-  "pub_date": "2026-12-11T08:47:36Z",
+  "version": "2.0.5",
+  "notes": "Trang Like: bo vet vang cu tren nut Star on GitHub, hien dung version runtime thay v1.0.0, fallback thanh tien do doi sang lavender.",
+  "pub_date": "2026-12-12T14:05:30Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRQU0veEFYaE1aUy9USGdkbEFvYlhPUDBCVVRnTXV0Q212bHppdElqbWpjT1FLclRXTFdMd25EMUFDTkh6YmQwMWpFT0RRbzM1YnJOY1pPYkNSbHk2VjBDOG1TTHJMMHdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTc4ODU2CWZpbGU6TWljYWhfMHhDXzIuMC4yX3g2NC1zZXR1cC5leGUKcWk2VjlQelBBTzJQdFM0Y3dYaXM0d0svTnZGNHhpVHFiV0c3NU0rcGtmdmZrVkZzTDJUOHJBS1lLUFFuZUNhMVYxQWM3cExadGpFZUFIV3IvS29WQ1E9PQo=",
-      "url": "https://github.com/0xcRachel/Micah_0xC/releases/download/v2.0.2/Micah_0xC_2.0.2_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRQU0veEFYaE1aU3dCMXI0R1lkdXBiazhrZU9qMWxHRk5wYkpJVTg1V2x2bDgxYXErTTZjRVAyaVNpVGJUR25DS3hpNjZhQlhyNU83OWhaYUd4VnQvKzlEcmhua0FzNkFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDg0MzMwCWZpbGU6TWljYWhfMHhDXzIuMC41X3g2NC1zZXR1cC5leGUKbm1DVDBwM0x3Qk81MXc5Zk9SKzQzV3ExZ1ZqejZrM1lyV2YvemRhTithNHQvam1KTXhuRHI5UFJ3M2ZvZStOeUJLMmtHbjVVS3JBY0FIaXExSUxMQ0E9PQo=",
+      "url": "https://github.com/0xcRachel/Micah_0xC/releases/download/v2.0.5/Micah_0xC_2.0.5_x64-setup.exe"
     }
   }
 }

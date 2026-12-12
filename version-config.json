@@ -1,6 +1,6 @@
 {
   "minimum_version": "0.1.0",
-  "latest_version": "2.0.2",
+  "latest_version": "2.0.5",
   "download_url": "https://github.com/0xcRachel/Micah_0xC/releases/latest",
-  "release_notes": "2.0.2: toast hien du blocker, chan install khi thieu du lieu depot"
+  "release_notes": "2.0.5: Trang Like: bo vet vang cu tren nut Star on GitHub, hien dung version runtime thay v1.0.0, fallback thanh tien do doi sang lavender."
 }
