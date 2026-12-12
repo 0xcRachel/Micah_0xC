@@ -12,7 +12,7 @@ gsap.registerPlugin(useGSAP);
  * GameCard (ProfileCard) — Steam-style game info card with animations
  */
 const scoreColor = (s) =>
-  s >= 80 ? 'var(--led-color)' : s >= 60 ? '#c49a3a' : '#b85040';
+  s >= 80 ? 'var(--led-color)' : s >= 60 ? '#c9b083' : '#b85040';
 
 // Warm the first few cover candidates while the old card animates out, so the
 // swap lands on a decoded frame instead of an empty image box.
@@ -132,7 +132,7 @@ const GameCard = ({
 
   const sc = Math.max(0, Math.min(100, displayGame.score));
   const hasScore = sc > 0 && displayGame.scoreLabel !== 'N/A';
-  const sColor = hasScore ? scoreColor(sc) : '#b0aca4';
+  const sColor = hasScore ? scoreColor(sc) : '#b49cb4';
   const visibleTags = displayGame.tags.slice(0, 3);
 
   // GSAP out-and-in transition when game props update. The new cover is
@@ -272,7 +272,7 @@ const GameCard = ({
           ) : (
             <span style={{
               fontSize: '20px',
-              color: '#b0aca4',
+              color: '#b49cb4',
               lineHeight: 1,
               fontWeight: '300',
             }}>?</span>
@@ -352,7 +352,7 @@ const GameCard = ({
                 gap: '6px',
               }}>
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none"
-                  stroke="#c4b99a" strokeWidth="1.8">
+                  stroke="#b49cb4" strokeWidth="1.8">
                   <rect x="3" y="3" width="18" height="18" rx="3"/>
                   <circle cx="8.5" cy="8.5" r="1.5"/>
                   <path d="M21 15l-5-5L5 21"/>
@@ -374,7 +374,7 @@ const GameCard = ({
             gap: '6px',
           }}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none"
-              stroke="#c4b99a" strokeWidth="1.8">
+              stroke="#b49cb4" strokeWidth="1.8">
               <rect x="3" y="3" width="18" height="18" rx="3"/>
               <circle cx="8.5" cy="8.5" r="1.5"/>
               <path d="M21 15l-5-5L5 21"/>
@@ -516,7 +516,7 @@ const GameCard = ({
                 onClick={handleAutoImport}
                 disabled={downloading}
                 style={{
-                  background: '#c49a3a',
+                  background: '#c9b083',
                   color: '#fff',
                   border: '1.5px solid var(--card-border)',
                   borderRadius: '6px',
@@ -551,7 +551,7 @@ const GameCard = ({
               <button
                 onClick={handleCheckManifest}
                 style={{
-                  background: '#c49a3a',
+                  background: '#c9b083',
                   color: '#fff',
                   border: '1.5px solid var(--card-border)',
                   borderRadius: '6px',

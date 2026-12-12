@@ -21,8 +21,8 @@ const NO_IMAGE_PLACEHOLDER =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="54" height="30">` +
-      `<rect width="100%" height="100%" rx="5" fill="#e8e6df"/>` +
-      `<text x="50%" y="55%" fill="#87867f" font-family="Segoe UI, sans-serif" font-size="9" text-anchor="middle">NO IMAGE</text>` +
+      `<rect width="100%" height="100%" rx="5" fill="#e6d9e8"/>` +
+      `<text x="50%" y="55%" fill="#6c546c" font-family="Segoe UI, sans-serif" font-size="9" text-anchor="middle">NO IMAGE</text>` +
       `</svg>`,
   );
 
@@ -394,7 +394,7 @@ const SearchGame = ({ onSelectGame, className = '', style = {} }) => {
 
           {/* Loading spinner or clear button */}
           {isLoading ? (
-            <span style={{ display: 'inline-flex', color: 'var(--remi-arc, #1f9e95)' }}>
+            <span style={{ display: 'inline-flex', color: 'var(--remi-arc, #7d5fa8)' }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
                 style={{ animation: 'spin 0.8s linear infinite' }}>
                 <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />

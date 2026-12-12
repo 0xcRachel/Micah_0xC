@@ -127,7 +127,7 @@ const SYSTEM_REQUIREMENTS = {
 };
 
 const scoreColor = (s) =>
-  s >= 80 ? 'var(--led-color)' : s >= 60 ? '#c49a3a' : '#b85040';
+  s >= 80 ? 'var(--led-color)' : s >= 60 ? '#c9b083' : '#b85040';
 
 const ImagePreviewModal = ({ game, onClose }) => {
   const overlayRef = useRef(null);
@@ -178,7 +178,7 @@ const ImagePreviewModal = ({ game, onClose }) => {
 
   const sc = Math.max(0, Math.min(100, game.score || 0));
   const hasScore = sc > 0 && game.scoreLabel !== 'N/A';
-  const sColor = hasScore ? scoreColor(sc) : '#b0aca4';
+  const sColor = hasScore ? scoreColor(sc) : '#b49cb4';
 
   // Parse dynamic requirements from Steam HTML if present
   const parseRequirements = (htmlStr) => {
@@ -475,7 +475,7 @@ const ImagePreviewModal = ({ game, onClose }) => {
                 fontWeight: '900',
                 fontSize: '22px',
                 color: hasScore ? '#ffffff' : 'rgba(255,255,255,0.6)',
-                background: 'rgba(15,15,14,0.55)',
+                background: 'rgba(28, 18, 48,0.55)',
                 boxShadow: '0 4px 16px rgba(0,0,0,0.45)',
               }}>
                 {hasScore ? sc : '?'}
@@ -494,7 +494,7 @@ const ImagePreviewModal = ({ game, onClose }) => {
 
               {/* Price tag */}
               <div style={{
-                background: 'rgba(15,15,14,0.65)',
+                background: 'rgba(28, 18, 48,0.65)',
                 color: 'var(--led-color)',
                 border: '1.5px solid rgba(255,255,255,0.25)',
                 borderRadius: '12px',
@@ -581,9 +581,9 @@ const ImagePreviewModal = ({ game, onClose }) => {
                 onClick={handleAutoImport}
                 disabled={downloading}
                 style={{
-                  background: '#c49a3a',
+                  background: '#c9b083',
                   color: '#fff',
-                  border: '1.5px solid #c49a3a',
+                  border: '1.5px solid #c9b083',
                   borderRadius: '10px',
                   padding: '8px 16px',
                   fontSize: '11px',
@@ -618,9 +618,9 @@ const ImagePreviewModal = ({ game, onClose }) => {
               <button
                 onClick={handleCheckManifest}
                 style={{
-                  background: '#c49a3a',
+                  background: '#c9b083',
                   color: '#fff',
-                  border: '1.5px solid #c49a3a',
+                  border: '1.5px solid #c9b083',
                   borderRadius: '10px',
                   padding: '8px 16px',
                   fontSize: '11px',

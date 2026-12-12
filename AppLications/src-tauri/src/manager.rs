@@ -1276,7 +1276,79 @@ fn open_dir(path: &Path) -> Result<()> {
 
 // ==================== LUA MANAGEMENT ====================
 
+/// Directories Micah_Mode actually reads scripts from, parsed from the
+/// `[lua] paths` array in `micah_mode.toml`. Empty when the config is absent
+/// or has no usable entries.
+fn loader_lua_dirs(steam_dir: &Path) -> Vec<PathBuf> {
+    let Ok(text) = fs::read_to_string(steam_dir.join("micah_mode.toml")) else {
+        return Vec::new();
+    };
+
+    let mut in_lua = false;
+    let mut collecting = false;
+    let mut buffer = String::new();
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.starts_with('[') {
+            // Any new section closes the [lua] block we were reading.
+            if collecting {
+                break;
+            }
+            in_lua = line == "[lua]";
+            continue;
+        }
+        if !in_lua {
+            continue;
+        }
+        if !collecting {
+            if !line.starts_with("paths") {
+                continue;
+            }
+            collecting = true;
+        }
+        buffer.push_str(line);
+        if line.contains(']') {
+            break;
+        }
+    }
+
+    let mut dirs = Vec::new();
+    let mut chars = buffer.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch != '"' {
+            continue;
+        }
+        let mut value = String::new();
+        while let Some(next) = chars.next() {
+            match next {
+                '"' => break,
+                '\\' => {
+                    if let Some(escaped) = chars.next() {
+                        value.push(escaped);
+                    }
+                }
+                other => value.push(other),
+            }
+        }
+        if value.trim().is_empty() {
+            continue;
+        }
+        let path = PathBuf::from(value.trim());
+        if path.is_absolute() {
+            dirs.push(path);
+        }
+    }
+    dirs
+}
+
+/// Where `G-<appid>.lua` lives. Micah_Mode only parses the directories listed
+/// in `micah_mode.toml` `[lua] paths`, so the first registered loader path wins;
+/// `config/lua` is the fallback when no loader is configured. Writing anywhere
+/// else produces scripts the loader never reads.
 fn lua_dir(steam_dir: &Path) -> PathBuf {
+    if let Some(first) = loader_lua_dirs(steam_dir).into_iter().next() {
+        return first;
+    }
     steam_dir.join("config").join("lua")
 }
 
@@ -1585,7 +1657,45 @@ fn sanitize_file_stem(name: &str) -> String {
 /// Performs a surgical edit of the `paths` array to preserve every other
 /// config section ([manifest], [log], [remote], [stats], [inject], [cloud]).
 /// Returns true when the config file was (re)written.
+/// Copy `G-*.lua` from the legacy `config/lua` directory into the directory
+/// Micah_Mode actually parses. Only files that do not already exist at the
+/// destination are copied, so a fresh import is never overwritten by a stale
+/// legacy copy. No-op when both paths resolve to the same directory.
+fn sync_legacy_lua_scripts(steam_dir: &Path) {
+    let Some(target) = loader_lua_dirs(steam_dir).into_iter().next() else {
+        return;
+    };
+    let legacy = steam_dir.join("config").join("lua");
+    if legacy == target {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(&legacy) else {
+        return;
+    };
+    if fs::create_dir_all(&target).is_err() {
+        return;
+    }
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some("lua") {
+            continue;
+        }
+        let Some(name) = path.file_name() else {
+            continue;
+        };
+        let dest = target.join(name);
+        if dest.exists() {
+            continue;
+        }
+        let _ = fs::copy(&path, &dest);
+    }
+}
+
 fn register_lua_scripts_path(steam_dir: &Path, scripts_dir: &Path) -> Result<bool> {
+    // Scripts written by older builds landed in `config/lua`, which Micah_Mode
+    // never parsed. Move anything still sitting there into the loader's real
+    // directory so existing installs start working without a re-import.
+    sync_legacy_lua_scripts(steam_dir);
     let script_path = display_path(scripts_dir);
     let config_path = steam_dir.join("micah_mode.toml");
 
@@ -1891,9 +2001,7 @@ pub async fn auto_save_and_import_lua(
     }
     manifests_db_missing.sort_unstable();
 
-    let steam_import_path = display_path(
-        steam.join("config").join("lua").join(game_file_name(game.appid, true)),
-    );
+    let steam_import_path = display_path(lua_dir(&steam).join(game_file_name(game.appid, true)));
 
     // 4. Register lua_scripts in micah_mode.toml [lua] paths so the DLL also
     //    watches the app's own folder (ConfigFileWatcher restarts on change).
@@ -2696,6 +2804,9 @@ fn clean_opt(value: &Option<String>) -> Option<String> {
 
 pub fn load_settings_from_dir<P: AsRef<Path>>(steam_dir: P) -> Result<ManagerSettings> {
     let steam_dir = validate_steam_dir(steam_dir)?;
+    // Startup hook: pull any scripts written by older builds into the directory
+    // Micah_Mode actually reads before the user touches anything.
+    sync_legacy_lua_scripts(&steam_dir);
     let path = steam_dir.join("micah_mode.toml");
     if !path.exists() {
         return Ok(ManagerSettings::default());
@@ -6610,6 +6721,62 @@ mod tests {
     }
 
     #[test]
+    fn lua_dir_prefers_configured_loader_path() {
+        let steam = temp_steam_dir();
+        let loader = steam.join("loader_lua");
+        fs::create_dir_all(&loader).unwrap();
+        let escaped = escape_toml(&display_path(&loader));
+        fs::write(
+            steam.join("micah_mode.toml"),
+            format!("[manifest]\nurl = \"wudrm\"\n\n[lua]\npaths = [\"{escaped}\"]\n"),
+        )
+        .unwrap();
+
+        assert_eq!(lua_dir(&steam), loader);
+        fs::remove_dir_all(&steam).unwrap();
+    }
+
+    #[test]
+    fn lua_dir_falls_back_to_config_lua_without_loader_paths() {
+        let steam = temp_steam_dir();
+        fs::write(steam.join("micah_mode.toml"), "[lua]\npaths = []\n").unwrap();
+        assert_eq!(lua_dir(&steam), steam.join("config").join("lua"));
+        fs::remove_dir_all(&steam).unwrap();
+    }
+
+    #[test]
+    fn sync_legacy_lua_scripts_copies_only_missing_files() {
+        let steam = temp_steam_dir();
+        let loader = steam.join("loader_lua");
+        fs::create_dir_all(&loader).unwrap();
+        let escaped = escape_toml(&display_path(&loader));
+        fs::write(
+            steam.join("micah_mode.toml"),
+            format!("[lua]\npaths = [\"{escaped}\"]\n"),
+        )
+        .unwrap();
+
+        let legacy = steam.join("config").join("lua");
+        fs::create_dir_all(&legacy).unwrap();
+        fs::write(legacy.join("G-1.lua"), "addappid(1)\n").unwrap();
+        fs::write(legacy.join("G-2.lua"), "addappid(2)\n").unwrap();
+        fs::write(loader.join("G-2.lua"), "fresh()\n").unwrap();
+
+        sync_legacy_lua_scripts(&steam);
+
+        assert_eq!(
+            fs::read_to_string(loader.join("G-1.lua")).unwrap(),
+            "addappid(1)\n"
+        );
+        // An existing loader copy wins over the legacy one.
+        assert_eq!(
+            fs::read_to_string(loader.join("G-2.lua")).unwrap(),
+            "fresh()\n"
+        );
+        fs::remove_dir_all(&steam).unwrap();
+    }
+
+    #[test]
     fn name_cache_ttl_expires_old_entries() {
         // Must exceed NAME_CACHE_TTL_SECS so the "expired" fixture below
         // cannot underflow (u64 debug arithmetic aborts the suite).
@@ -6880,6 +7047,77 @@ mod tests {
             }
             fs::remove_dir_all(&steam).unwrap();
         });
+    }
+
+    // E2E test that touches a REAL Steam install. Ignored by default because it
+    // writes `config/lua/G-<appid>.lua` and `depotcache/*.manifest` into the
+    // directory it is pointed at. Run it deliberately:
+    //
+    //   MICAH_STEAM_DIR=D:\Steam MICAH_E2E_APPID=413150 \
+    //     cargo test --lib e2e_seed_real_steam -- --ignored --nocapture
+    //
+    // This is the only check that proves the seeded depotcache is what Steam
+    // actually reads, so it has to run against the real steam.exe and the real
+    // config dir — a temp dir cannot answer "does Steam download real bytes".
+    #[test]
+    #[ignore]
+    fn e2e_seed_real_steam() {
+        let steam_path =
+            std::env::var("MICAH_STEAM_DIR").unwrap_or_else(|_| "D:\\Steam".to_string());
+        let appid: u32 = std::env::var("MICAH_E2E_APPID")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(413150);
+        let steam = std::path::PathBuf::from(&steam_path);
+        assert!(
+            steam.join("steam.exe").exists(),
+            "not a Steam install: {steam_path}"
+        );
+
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let res = rt
+            .block_on(async { seed_manifests(Some(&steam_path), appid, None).await })
+            .expect("seed_manifests failed");
+
+        println!(
+            "appid {} seeded={} cached={} missing={} no_key={} lua_updated={}",
+            res.appid,
+            res.seeded.len(),
+            res.already_cached.len(),
+            res.missing.len(),
+            res.no_key.len(),
+            res.lua_updated
+        );
+        for w in &res.warnings {
+            println!("  warn: {w}");
+        }
+        for s in &res.seeded {
+            let data = fs::read(&s.path).unwrap();
+            println!(
+                "  depot {:<9} gid {:<20} {:>10} B valid={}",
+                s.depot_id,
+                s.gid,
+                data.len(),
+                manifest_looks_valid(&data)
+            );
+            assert!(
+                manifest_looks_valid(&data),
+                "seeded file is not a manifest: {}",
+                s.path
+            );
+        }
+        // Stale-GID fallback means a depot can be served from an older GID; what
+        // must never happen is serving nothing for a depot that has a key.
+        assert!(
+            res.missing.is_empty(),
+            "depots with no mirror at all: {:?}",
+            res.missing
+        );
+        let lua = lua_dir(&steam).join(format!("G-{appid}.lua"));
+        println!("  lua: {} exists={}", lua.display(), lua.exists());
     }
 
     #[test]

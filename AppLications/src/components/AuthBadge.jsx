@@ -5,12 +5,12 @@ const SyncDot = () => {
   const { syncStatus, syncError } = useSync();
   const color =
     syncStatus === 'syncing'
-      ? '#e0b33c'
+      ? '#d9c89a'
       : syncStatus === 'error'
         ? '#e05555'
         : syncStatus === 'synced'
-          ? 'var(--led-color, #ff5fa8)'
-          : 'var(--text-muted, #87867f)';
+          ? 'var(--led-color, #c9a2e6)'
+          : 'var(--text-muted, #6c546c)';
   return (
     <span
       title={syncError ? `Sync error: ${syncError}` : `Sync: ${syncStatus}`}

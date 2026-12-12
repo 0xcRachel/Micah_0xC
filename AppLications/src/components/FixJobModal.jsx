@@ -27,7 +27,7 @@ const FixJobModal = ({ job, prog, result, jobKind, onClose }) => {
 
   return createPortal(
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => { if (!running) onClose(); }}>
-      <div style={{ width: 460, maxWidth: '92vw', maxHeight: '84vh', overflow: 'auto', background: 'var(--bg-color, #1b1e22)', border: '1px solid var(--border-color, #2a2d32)', borderRadius: 10, padding: 16 }} onClick={(e) => e.stopPropagation()}>
+      <div style={{ width: 460, maxWidth: '92vw', maxHeight: '84vh', overflow: 'auto', background: 'var(--bg-color, #251a3b)', border: '1px solid var(--border-color, #3c2454)', borderRadius: 10, padding: 16 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
           <b style={{ fontSize: 14 }}>{jobKind === 'refresh' ? 'Refresh Manifests' : 'Fix Lua'} — {job.name} <span style={{ opacity: 0.6 }}>#{job.appid}</span></b>
           <button className="sm-btn" style={{ padding: '4px 10px', fontSize: 12 }} onClick={onClose}>

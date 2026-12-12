@@ -58,7 +58,7 @@ const DiscordMark = ({ className = 'w-5 h-5', color = DISCORD_BLURPLE }) => (
 const SyncStatusChip = ({ status, error }) => {
   const map = {
     idle: { label: 'Idle', color: 'var(--text-muted)' },
-    syncing: { label: 'Syncing…', color: '#e0b33c' },
+    syncing: { label: 'Syncing…', color: '#d9c89a' },
     synced: { label: 'Synced', color: 'var(--led-color, #4d9e6a)' },
     error: { label: 'Sync error', color: '#e05555' },
   };

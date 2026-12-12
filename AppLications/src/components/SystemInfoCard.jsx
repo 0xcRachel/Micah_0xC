@@ -162,8 +162,8 @@ const SystemInfoCard = ({ className = '', style = {} }) => {
               width: '10px',
               height: '10px',
               borderRadius: '50%',
-              background: 'var(--remi-accent, #ec5fa2)',
-              boxShadow: '0 0 8px var(--remi-accent, #ec5fa2)',
+              background: 'var(--remi-accent, #a678c6)',
+              boxShadow: '0 0 8px var(--remi-accent, #a678c6)',
               transition: 'background-color 0.15s, box-shadow 0.15s',
             }}
           />
@@ -175,7 +175,7 @@ const SystemInfoCard = ({ className = '', style = {} }) => {
           fontSize: '10px',
           fontWeight: '800',
           color: 'var(--remi-chip-text, #ffffff)',
-          background: 'var(--remi-chip-bg, #1f9e95)',
+          background: 'var(--remi-chip-bg, #7d5fa8)',
           padding: '3px 8px',
           borderRadius: '6px',
           letterSpacing: '0.5px',

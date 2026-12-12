@@ -126,7 +126,7 @@ export default function SteamImage({
           justifyContent: 'center',
           overflow: 'hidden',
           background:
-            'radial-gradient(circle at 30% 20%, rgba(226, 77, 126, 0.28), transparent 60%), #17171d',
+            'radial-gradient(circle at 30% 20%, rgba(166, 120, 198, 0.28), transparent 60%), #120a20',
         }}
       >
         <img

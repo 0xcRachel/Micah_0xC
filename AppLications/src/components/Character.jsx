@@ -178,9 +178,9 @@ const Character = ({
           ref={sphere1Ref}
           onClick={onSettings}
           className="absolute w-14 h-14 rounded-full flex items-center justify-center pointer-events-auto
-            bg-[#30302e]/90 text-[#e6dfd3] shadow-2xl border border-[#e6dfd3]/10
+            bg-[#2e1e41]/90 text-[#dcc9e0] shadow-2xl border border-[#dcc9e0]/10
             backdrop-blur-sm cursor-pointer opacity-0
-            hover:bg-[#e6dfd3] hover:text-[#30302e] transition-colors duration-200"
+            hover:bg-[#dcc9e0] hover:text-[#2e1e41] transition-colors duration-200"
           style={{ scale: 0 }}
           title="Settings"
         >
@@ -190,7 +190,7 @@ const Character = ({
           ref={sphere2Ref}
           onClick={onSteam}
           className="absolute w-14 h-14 rounded-full flex items-center justify-center pointer-events-auto
-            bg-[#30302e]/90 text-[#e6dfd3] shadow-2xl border border-[#e6dfd3]/10
+            bg-[#2e1e41]/90 text-[#dcc9e0] shadow-2xl border border-[#dcc9e0]/10
             backdrop-blur-sm cursor-pointer opacity-0
             hover:bg-[var(--led-color)] hover:text-white transition-colors duration-200"
           style={{ scale: 0 }}
@@ -202,9 +202,9 @@ const Character = ({
           ref={sphere3Ref}
           onClick={onLike}
           className="absolute w-14 h-14 rounded-full flex items-center justify-center pointer-events-auto
-            bg-[#30302e]/90 text-[#e6dfd3] shadow-2xl border border-[#e6dfd3]/10
+            bg-[#2e1e41]/90 text-[#dcc9e0] shadow-2xl border border-[#dcc9e0]/10
             backdrop-blur-sm cursor-pointer opacity-0
-            hover:bg-[#e6dfd3] hover:text-[#30302e] transition-colors duration-200"
+            hover:bg-[#dcc9e0] hover:text-[#2e1e41] transition-colors duration-200"
           style={{ scale: 0 }}
           title="Like"
         >
@@ -214,7 +214,7 @@ const Character = ({
           ref={sphere4Ref}
           onClick={onExit}
           className="absolute w-14 h-14 rounded-full flex items-center justify-center pointer-events-auto
-            bg-[#30302e]/90 text-[#e6dfd3] shadow-2xl border border-[#e6dfd3]/10
+            bg-[#2e1e41]/90 text-[#dcc9e0] shadow-2xl border border-[#dcc9e0]/10
             backdrop-blur-sm cursor-pointer opacity-0
             hover:bg-rose-700 hover:text-white transition-colors duration-200"
           style={{ scale: 0 }}

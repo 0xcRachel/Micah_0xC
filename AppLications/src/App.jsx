@@ -194,9 +194,9 @@ const App = () => {
     }
 
     // 2. Incoming theme palette (the wave rides on top of the old theme).
-    const targetBgColor = nextVal ? '#161215' : '#f8f6f0';
-    const accent = nextVal ? '#ff5fa8' : '#ec5fa2';
-    const accent2 = '#1f9e95';
+    const targetBgColor = nextVal ? '#1c1230' : '#f7f1f6';
+    const accent = nextVal ? '#c9a2e6' : '#a678c6';
+    const accent2 = '#7d5fa8';
     const rippleColors = [accent2, accent, accent2];
 
     // 3. Distance to the farthest corner, plus margin for the lagging blobs.
@@ -349,17 +349,17 @@ const App = () => {
         alignItems: 'center',
         justifyContent: 'center',
         gap: 16,
-        background: 'var(--bg-color, #f8f6f0)',
+        background: 'var(--bg-color, #f7f1f6)',
       }}>
         <span style={{
           width: 36,
           height: 36,
-          border: '3px solid var(--remi-track, #f3c6da)',
-          borderTopColor: 'var(--remi-arc, #1f9e95)',
+          border: '3px solid var(--remi-track, #e6cfea)',
+          borderTopColor: 'var(--remi-arc, #7d5fa8)',
           borderRadius: '50%',
           animation: 'fu-spin 0.7s linear infinite',
         }} />
-        <p style={{ fontSize: 13, color: 'var(--text-muted, #87867f)', margin: 0 }}>
+        <p style={{ fontSize: 13, color: 'var(--text-muted, #6c546c)', margin: 0 }}>
           Checking for updates…
         </p>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>

@@ -25,8 +25,8 @@
   z-index: 1;
   width: 420px;
   max-width: 92vw;
-  background: var(--card-bg, #faf9f6);
-  border: 2px solid var(--card-border, #30302e);
+  background: var(--card-bg, #fbf6fa);
+  border: 2px solid var(--card-border, #2e1e41);
   border-radius: 24px;
   padding: 40px 36px 32px;
   text-align: center;
@@ -76,7 +76,7 @@
   font-weight: 900;
   letter-spacing: 0.5px;
   text-transform: uppercase;
-  color: var(--text-color, #30302e);
+  color: var(--text-color, #2e1e41);
   margin: 0 0 8px;
 }
 
@@ -85,7 +85,7 @@
 .fu-subtitle {
   font-size: 14px;
   line-height: 1.6;
-  color: var(--text-muted, #87867f);
+  color: var(--text-muted, #6c546c);
   margin: 0 0 24px;
 }
 
@@ -95,7 +95,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: var(--card-bg-alt, #f0eee6);
+  background: var(--card-bg-alt, #efe4f2);
   border-radius: 12px;
   padding: 8px 16px;
   margin-bottom: 20px;
@@ -106,7 +106,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.8px;
-  color: var(--text-muted, #87867f);
+  color: var(--text-muted, #6c546c);
 }
 
 .fu-version-value {
@@ -116,16 +116,16 @@
 }
 
 .fu-version-old {
-  color: var(--text-muted, #87867f);
+  color: var(--text-muted, #6c546c);
   text-decoration: line-through;
 }
 
 .fu-version-new {
-  color: var(--remi-accent, #4d9e6a);
+  color: var(--remi-accent, #a678c6);
 }
 
 .fu-version-separator {
-  color: var(--text-muted, #87867f);
+  color: var(--text-muted, #6c546c);
   font-size: 16px;
 }
 
@@ -133,7 +133,7 @@
 
 .fu-notes {
   text-align: left;
-  background: var(--card-bg-alt, #f0eee6);
+  background: var(--card-bg-alt, #efe4f2);
   border-radius: 12px;
   padding: 12px 16px;
   margin-bottom: 20px;
@@ -146,14 +146,14 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.8px;
-  color: var(--text-muted, #87867f);
+  color: var(--text-muted, #6c546c);
   margin: 0 0 6px;
 }
 
 .fu-notes-text {
   font-size: 13px;
   line-height: 1.5;
-  color: var(--text-color, #30302e);
+  color: var(--text-color, #2e1e41);
   margin: 0;
   white-space: pre-wrap;
 }
@@ -204,13 +204,13 @@
 }
 
 .fu-btn-secondary {
-  background: var(--card-bg-alt, #f0eee6);
-  color: var(--text-color, #30302e);
-  border: 1px solid var(--card-border, #30302e);
+  background: var(--card-bg-alt, #efe4f2);
+  color: var(--text-color, #2e1e41);
+  border: 1px solid var(--card-border, #2e1e41);
 }
 
 .fu-btn-secondary:hover {
-  background: var(--button-hover-bg, #ede9e3);
+  background: var(--button-hover-bg, #ead9ef);
 }
 
 /* ---- Spinner ---- */
@@ -232,7 +232,7 @@
 
 .fu-footer {
   font-size: 11px;
-  color: var(--text-muted, #87867f);
+  color: var(--text-muted, #6c546c);
   margin: 0;
   opacity: 0.6;
 }
@@ -265,12 +265,12 @@
 }
 
 .dark-mode .fu-badge-success {
-  background: linear-gradient(135deg, #ff5fa8, #a8346b) !important;
-  box-shadow: 0 6px 0 #5e1f40, 0 12px 24px rgba(255, 95, 168, 0.3) !important;
+  background: linear-gradient(135deg, #c9a2e6, #7d55a0) !important;
+  box-shadow: 0 6px 0 #4a3358, 0 12px 24px rgba(201, 162, 230, 0.3) !important;
 }
 
 .dark-mode .fu-badge-success + .fu-pulse-ring {
-  border-color: rgba(255, 95, 168, 0.3);
+  border-color: rgba(201, 162, 230, 0.3);
 }
 
 /* ---- Badge success state ---- */
@@ -294,7 +294,7 @@
 .fu-progress-bar {
   width: 100%;
   height: 8px;
-  background: var(--card-bg-alt, #f0eee6);
+  background: var(--card-bg-alt, #efe4f2);
   border-radius: 4px;
   overflow: hidden;
   margin-bottom: 8px;
@@ -302,7 +302,7 @@
 
 .fu-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--remi-arc, #1f9e95), var(--remi-accent, #ec5fa2));
+  background: linear-gradient(90deg, var(--remi-arc, #7d5fa8), var(--remi-accent, #a678c6));
   border-radius: 4px;
   transition: width 0.3s ease;
 }
@@ -310,7 +310,7 @@
 .fu-progress-text {
   font-size: 13px;
   font-weight: 700;
-  color: var(--text-color, #30302e);
+  color: var(--text-color, #2e1e41);
 }
 
 /* ---- Error message ---- */
