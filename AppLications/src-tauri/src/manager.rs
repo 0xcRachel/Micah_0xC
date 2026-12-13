@@ -325,7 +325,15 @@ pub fn validate_steam_dir<P: AsRef<Path>>(steam_dir: P) -> Result<PathBuf> {
     if !steam_exe.is_file() {
         return Err("Selected directory must contain steam.exe".into());
     }
-    fs::canonicalize(path).map_err(AppError::from)
+    let canonical = fs::canonicalize(path).map_err(AppError::from)?;
+    // canonicalize() hands back a verbatim path (\\?\D:\steam). Spawning a
+    // process from that form goes through a different Win32 path than a
+    // plain path and Steam re-execs itself on every boot, so the verbatim
+    // prefix must never leave this function. Every caller that later starts
+    // steam.exe expects the plain form.
+    Ok(PathBuf::from(strip_verbatim_prefix(
+        &canonical.display().to_string(),
+    )))
 }
 
 pub fn detect_steam_dir() -> Result<Option<PathBuf>> {
@@ -1126,6 +1134,11 @@ const FORCE_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(6);
 /// Grace period after steam.exe is gone so the OS releases process locks
 /// and any leftover children before a new instance is spawned.
 const RELAUNCH_SETTLE_DELAY: Duration = Duration::from_millis(1200);
+/// How long steam.exe must stay absent before it counts as exited. Steam's
+/// own restart manager can respawn it a few hundred ms after a kill, so one
+/// "not running" sample is not an exit - trusting it spawned a second
+/// instance that fought the first for the single-instance lock.
+const SHUTDOWN_QUIET_WINDOW: Duration = Duration::from_millis(1500);
 
 pub fn close_steam() -> Result<()> {
     // A detected install lets the shutdown go through steam.exe -shutdown,
@@ -1139,10 +1152,21 @@ pub fn close_steam() -> Result<()> {
 pub fn restart_steam<P: AsRef<Path>>(steam_dir: P) -> Result<()> {
     let steam_dir = validate_steam_dir(steam_dir)?;
     shutdown_steam(Some(&steam_dir))?;
+    // Steam can bring itself back before we get here (its own restart manager
+    // respawns steam.exe after a kill). That instance is already the fresh
+    // boot the user asked for, so spawning a second one would only start the
+    // fight for the single-instance lock that makes the UI look like it is
+    // restarting forever.
+    if is_steam_running() {
+        return Ok(());
+    }
     // Don't relaunch instantly: a fresh steam.exe started while the old
     // instance's locks/children are still being torn down will stall on
     // startup and appear unresponsive.
     thread::sleep(RELAUNCH_SETTLE_DELAY);
+    if is_steam_running() {
+        return Ok(());
+    }
     launch_steam(&steam_dir)
 }
 
@@ -1181,21 +1205,24 @@ fn shutdown_steam(steam_dir: Option<&Path>) -> Result<()> {
         return Ok(());
     }
 
-    // 1. Graceful shutdown — give Steam plenty of time to exit on its own.
+    // 1. Graceful shutdown - give Steam plenty of time to exit on its own.
     if let Some(graceful) = steam_shutdown_command_specs(steam_dir).first() {
         let _ = run_command_spec(graceful);
     }
-    wait_for_steam_exit(GRACEFUL_SHUTDOWN_TIMEOUT);
+    let graceful_exit = wait_for_steam_settle(GRACEFUL_SHUTDOWN_TIMEOUT);
 
-    // 2. Last resort: force-kill the whole process tree.
-    if is_steam_running() {
+    // 2. Last resort: force-kill the whole process tree. Exactly one round:
+    //    a supervisor that respawns steam.exe faster than it can be killed is
+    //    not fixed by another round, and stacking rounds is what turned
+    //    "Restart Steam" into an endless loop.
+    if !graceful_exit {
         let _ = run_command_spec(&force_steam_shutdown_command());
-        wait_for_steam_exit(FORCE_SHUTDOWN_TIMEOUT);
+        wait_for_steam_settle(FORCE_SHUTDOWN_TIMEOUT);
     }
 
     // 3. A force-killed Steam can leave orphaned webhelper processes that
-    //    interfere with the next launch — clear them as well.
-    if is_steam_running() || is_steam_webhelper_running() {
+    //    interfere with the next launch - clear them as well.
+    if is_steam_webhelper_running() {
         let _ = run_command_spec(&CommandSpec {
             program: "taskkill".into(),
             args: vec!["/IM".into(), "steamwebhelper.exe".into(), "/T".into(), "/F".into()],
@@ -1204,19 +1231,39 @@ fn shutdown_steam(steam_dir: Option<&Path>) -> Result<()> {
     }
 
     if is_steam_running() {
-        return Err("Steam is still running after shutdown request".into());
+        // BUSY is deliberately not retryable: the relaunch loop is what the
+        // retry policy used to amplify.
+        return Err(AppError::new(
+            code::BUSY,
+            "Steam is still running after the shutdown request. Close it from the Steam tray menu, then try again.",
+        ));
     }
     Ok(())
 }
 
-fn wait_for_steam_exit(timeout: Duration) {
+/// Wait until steam.exe is gone and *stays* gone for `SHUTDOWN_QUIET_WINDOW`.
+/// Returns true only when the quiet window completed with no steam.exe in it;
+/// a respawn inside the window restarts the whole wait.
+fn wait_for_steam_settle(timeout: Duration) -> bool {
     let started = std::time::Instant::now();
     while started.elapsed() < timeout {
         if !is_steam_running() {
-            break;
+            let quiet_since = std::time::Instant::now();
+            let mut stayed_gone = true;
+            while quiet_since.elapsed() < SHUTDOWN_QUIET_WINDOW {
+                thread::sleep(Duration::from_millis(150));
+                if is_steam_running() {
+                    stayed_gone = false;
+                    break;
+                }
+            }
+            if stayed_gone {
+                return true;
+            }
         }
         thread::sleep(Duration::from_millis(250));
     }
+    !is_steam_running()
 }
 
 pub fn steam_shutdown_command_specs(steam_dir: Option<&Path>) -> Vec<CommandSpec> {
@@ -1640,7 +1687,21 @@ pub fn import_lua_file_from_path<P: AsRef<Path>, Q: AsRef<Path>>(
     let mut game =
         parse_game_lua(file_name, &text).ok_or_else(|| "Unable to parse AppId from Lua file".to_string())?;
     game.enabled = true;
-    upsert_game_in_dir(&steam_dir, &game)?;
+
+    // Write the imported script itself into the folder Micah_Mode reads.
+    // upsert_game_in_dir() re-renders the Lua from the parsed config, which
+    // drops the source's own header/GOST-META lines, so the imported text is
+    // copied verbatim under the managed G-<appid>.lua name instead.
+    let loader_dir = lua_dir(&steam_dir);
+    fs::create_dir_all(&loader_dir).map_err(AppError::from)?;
+    fs::write(loader_dir.join(game_file_name(game.appid, true)), &text).map_err(AppError::from)?;
+
+    // Registering the folder rewrites micah_mode.toml, and ConfigFileWatcher
+    // in the running DLL restarts LuaFileWatcher on that change. Without this
+    // the script sat on disk until the next Steam boot - that is the
+    // "imported game only shows up after a restart" bug.
+    register_lua_scripts_path(&steam_dir, &loader_dir)?;
+
     Ok(game)
 }
 

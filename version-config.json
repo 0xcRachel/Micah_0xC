@@ -1,6 +1,6 @@
 {
   "minimum_version": "0.1.0",
-  "latest_version": "2.0.10",
+  "latest_version": "2.0.11",
   "download_url": "https://github.com/0xcRachel/Micah_0xC/releases/latest",
-  "release_notes": "2.0.10: Dialog welcome kitsune on Steam boot now survives without a frame: falls straight to an unowned native window when steam.exe has no visible top-level window, retries twice if Steam tears it down. Also ships the kitsune-lavender UI pass and the unslopped Steam Manager panel."
+  "release_notes": "2.0.11: Sua import game khong hien trong Steam, restart Steam lap vo han, va trace manifest de chan doan download hong"
 }
