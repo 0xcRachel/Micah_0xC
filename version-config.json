@@ -1,6 +1,6 @@
 {
   "minimum_version": "0.1.0",
-  "latest_version": "2.0.7",
+  "latest_version": "2.0.8",
   "download_url": "https://github.com/0xcRachel/Micah_0xC/releases/latest",
-  "release_notes": "2.0.7: Icon kitsune tren trang Like, version footer lay tu bundle runtime, ghim icon window luc khoi dong de het icon cu tren taskbar popup"
+  "release_notes": "2.0.8: Bo context menu mac dinh cua WebView2 khi bam chuot phai"
 }
