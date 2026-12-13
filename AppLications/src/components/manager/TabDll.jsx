@@ -4,14 +4,30 @@ import { Spinner, toastError } from './ui.jsx';
 
 // ==================== TAB: DLL ====================
 
-const TabDll = ({ steamDir, scanData, onRefresh, show }) => {
-  const [loading, setLoading] = useState(false);
+// Each Steam action gets its own busy slot so a 20 s graceful shutdown does not
+// leave "Install DLLs" spinning, and so the label can name the real work.
+const ACTIONS = {
+  install: { label: 'Install DLLs', busy: 'Installing…', toast: 'DLLs installed' },
+  remove: { label: 'Remove DLLs', busy: 'Removing…', toast: 'DLLs removed' },
+  close: { label: 'Close Steam', busy: 'Closing…', toast: 'Steam closed' },
+  restart: { label: 'Restart Steam', busy: 'Restarting…', toast: 'Steam restarted' },
+};
 
-  const handle = async (fn, action = 'Action') => {
-    setLoading(true);
-    try { await fn(); show('Done!', 'success'); onRefresh(); }
-    catch (e) { toastError(show, action, e); }
-    finally { setLoading(false); }
+const TabDll = ({ steamDir, scanData, onRefresh, show }) => {
+  const [busy, setBusy] = useState(null);
+
+  const handle = async (key, fn) => {
+    if (busy) return;
+    setBusy(key);
+    try {
+      await fn();
+      show(ACTIONS[key].toast, 'success');
+      onRefresh();
+    } catch (e) {
+      toastError(show, ACTIONS[key].label, e);
+    } finally {
+      setBusy(null);
+    }
   };
 
   return (
@@ -21,40 +37,48 @@ const TabDll = ({ steamDir, scanData, onRefresh, show }) => {
         <button
           id="btn-install-dlls"
           className="sm-btn primary"
-          disabled={!steamDir || loading}
-          onClick={() => handle(() => api.installDlls(steamDir), 'Install DLLs')}
+          disabled={!steamDir || busy !== null}
+          aria-busy={busy === 'install'}
+          onClick={() => handle('install', () => api.installDlls(steamDir))}
         >
-          {loading ? <Spinner /> : null} Install DLLs
+          {busy === 'install' ? <Spinner /> : null}
+          {busy === 'install' ? ACTIONS.install.busy : ACTIONS.install.label}
         </button>
         <button
           id="btn-remove-dlls"
           className="sm-btn danger"
-          disabled={!steamDir || loading}
-          onClick={() => handle(() => api.removeDlls(steamDir), 'Remove DLLs')}
+          disabled={!steamDir || busy !== null}
+          aria-busy={busy === 'remove'}
+          onClick={() => handle('remove', () => api.removeDlls(steamDir))}
         >
-          {loading ? <Spinner /> : null} Remove DLLs
+          {busy === 'remove' ? <Spinner /> : null}
+          {busy === 'remove' ? ACTIONS.remove.busy : ACTIONS.remove.label}
         </button>
         <button
           id="btn-close-steam"
           className="sm-btn"
-          disabled={!steamDir || loading}
-          onClick={() => handle(() => api.closeSteam(), 'Close Steam')}
+          disabled={busy !== null}
+          aria-busy={busy === 'close'}
+          onClick={() => handle('close', () => api.closeSteam())}
         >
-          Close Steam
+          {busy === 'close' ? <Spinner /> : null}
+          {busy === 'close' ? ACTIONS.close.busy : ACTIONS.close.label}
         </button>
         <button
           id="btn-restart-steam"
           className="sm-btn"
-          disabled={!steamDir || loading}
-          onClick={() => handle(() => api.restartSteam(steamDir), 'Restart Steam')}
+          disabled={!steamDir || busy !== null}
+          aria-busy={busy === 'restart'}
+          onClick={() => handle('restart', () => api.restartSteam(steamDir))}
         >
-          {loading ? <Spinner /> : null} Restart Steam
+          {busy === 'restart' ? <Spinner /> : null}
+          {busy === 'restart' ? ACTIONS.restart.busy : ACTIONS.restart.label}
         </button>
       </div>
 
       {scanData?.missing_dll_resources?.length > 0 && (
-        <div className="sm-update-card" style={{ borderColor: '#e05555' }}>
-          <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: '#e05555' }}>
+        <div className="sm-update-card" style={{ borderColor: 'var(--danger)' }}>
+          <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--danger)' }}>
             Missing bundled resources:
           </p>
           <ul style={{ margin: 0, paddingLeft: 18 }}>

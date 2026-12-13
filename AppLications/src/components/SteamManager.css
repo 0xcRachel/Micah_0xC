@@ -1,4 +1,7 @@
-/* SteamManager.css */
+/* SteamManager.css — manager panel.
+   Same visual language as the rest of Micah: heavy plum outline, offset block
+   shadow, lavender accent. Labels are sentence case; no tracked micro-caps,
+   no glow, no lift-on-hover. */
 
 /* ── Container ─────────────────────────────────────────────── */
 .sm-overlay {
@@ -35,10 +38,11 @@
      the body scrolls internally, so switching tabs never resizes the panel. */
   height: min(720px, 86vh);
   max-height: 88vh;
-  border-radius: 28px;
+  border-radius: 20px;
   border: 2px solid var(--card-border);
   background: var(--card-bg);
-  box-shadow: 0 32px 80px rgba(0, 0, 0, var(--shadow-opacity));
+  box-shadow: 0 6px 0 var(--card-shadow),
+    0 24px 60px rgba(0, 0, 0, var(--shadow-opacity));
   overflow: hidden;
   /* Keeps the pixel canvas and any blur ring clipped inside the panel and
      stops the swell from dragging the page's stacking context with it. */
@@ -113,15 +117,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 20px 28px 16px;
-  border-bottom: 1px solid var(--card-border);
+  gap: 12px;
+  padding: 18px 24px 14px;
+  border-bottom: 2px solid var(--card-border);
   flex-shrink: 0;
 }
 
 .sm-header-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
 }
 
 .sm-back-btn {
@@ -137,7 +143,7 @@
   font-family: 'Outfit', sans-serif;
   padding: 6px 10px;
   border-radius: 10px;
-  transition: color 0.2s, background 0.2s;
+  transition: color 0.18s, background-color 0.18s;
 }
 
 .sm-back-btn:hover {
@@ -145,13 +151,17 @@
   background: var(--button-hover-bg);
 }
 
+/* Sentence case, single weight step above body. The old 900 + uppercase +
+   0.08em tracking made the panel read as a generic admin dashboard. */
 .sm-title {
-  font-size: 22px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--text-color);
   margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sm-steam-dir-badge {
@@ -166,14 +176,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* ── Tab Bar ────────────────────────────────────────────────── */
 .sm-tabs {
   display: flex;
-  gap: 2px;
-  padding: 12px 20px 0;
-  border-bottom: 1px solid var(--card-border);
+  gap: 4px;
+  padding: 10px 20px 0;
+  border-bottom: 2px solid var(--card-border);
   flex-shrink: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -192,7 +203,7 @@
   padding: 8px 14px 10px;
   border-radius: 10px 10px 0 0;
   white-space: nowrap;
-  transition: color 0.2s, background 0.2s;
+  transition: color 0.18s, background-color 0.18s;
   position: relative;
 }
 
@@ -200,24 +211,24 @@
 
 .sm-tab.active {
   color: var(--text-color);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .sm-tab.active::after {
   content: '';
   position: absolute;
-  bottom: -1px;
+  bottom: -2px;
   left: 0; right: 0;
-  height: 2px;
-  background: var(--led-color);
-  border-radius: 2px 2px 0 0;
+  height: 3px;
+  background: var(--led-btn);
+  border-radius: 3px 3px 0 0;
 }
 
 /* ── Body ───────────────────────────────────────────────────── */
 .sm-body {
   flex: 1;
   overflow-y: auto;
-  padding: 20px 24px;
+  padding: 18px 24px 24px;
   scrollbar-width: thin;
   scrollbar-color: var(--card-border) transparent;
 }
@@ -227,59 +238,79 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 .sm-dir-input {
   flex: 1;
+  min-width: 0;
   background: var(--card-bg-alt);
-  border: 1px solid var(--card-border);
+  border: 2px solid var(--card-border);
   border-radius: 12px;
-  padding: 10px 14px;
+  padding: 9px 14px;
   font-size: 13px;
   font-family: 'Outfit', monospace;
   color: var(--text-color);
   outline: none;
-  transition: border-color 0.2s;
+  transition: border-color 0.18s;
 }
 
-.sm-dir-input:focus { border-color: var(--led-color); }
+.sm-dir-input:focus {
+  border-color: var(--led-btn);
+  box-shadow: 0 0 0 3px rgba(201, 162, 230, 0.22);
+}
 
 .sm-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 16px;
+  padding: 9px 15px;
   border-radius: 12px;
-  border: 1.5px solid var(--card-border);
+  border: 2px solid var(--card-border);
   background: var(--card-bg-alt);
   color: var(--text-color);
   font-family: 'Outfit', sans-serif;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.2s, border-color 0.2s, transform 0.1s;
+  box-shadow: 0 3px 0 var(--card-shadow);
+  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.08s;
 }
 
-.sm-btn:hover { background: var(--button-hover-bg); transform: translateY(-1px); }
-.sm-btn:active { transform: translateY(0); }
-.sm-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+.sm-btn:hover { background: var(--button-hover-bg); }
+
+/* Press moves the button onto its own shadow — the same physical read as the
+   search field elsewhere in the app, no decorative float. */
+.sm-btn:active { box-shadow: 0 0 0 var(--card-shadow); }
+
+.sm-btn:focus-visible {
+  outline: 2px solid var(--led-btn);
+  outline-offset: 2px;
+}
+
+.sm-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: 0 3px 0 var(--card-shadow);
+}
 
 .sm-btn.primary {
   background: var(--led-btn);
-  border-color: var(--led-btn);
-  color: #fff;
+  border-color: var(--card-border);
+  color: var(--on-led, #241528);
 }
 
-.sm-btn.primary:hover { filter: brightness(1.1); }
+.sm-btn.primary:hover { background: var(--led-color); }
 
 .sm-btn.danger {
-  border-color: #e05555;
-  color: #e05555;
+  border-color: var(--danger, #c43e3e);
+  color: var(--danger, #c43e3e);
 }
 
-.sm-btn.danger:hover { background: rgba(224, 85, 85, 0.1); }
+.sm-btn.danger:hover {
+  background: color-mix(in srgb, var(--danger, #c43e3e) 12%, transparent);
+}
 
 /* ── Status Cards ───────────────────────────────────────────── */
 .sm-status-grid {
@@ -291,29 +322,36 @@
 
 .sm-status-card {
   background: var(--card-bg-alt);
-  border: 1px solid var(--card-border);
+  border: 2px solid var(--card-border);
   border-radius: 14px;
-  padding: 12px 14px;
+  padding: 11px 14px;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .sm-status-card-label {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .sm-status-card-value {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--text-color);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ── LED dot ────────────────────────────────────────────────── */
+/* Flat tinted dot. The old box-shadow halo was the single most "dashboard
+   template" element in the panel. */
 .sm-led {
   display: inline-block;
   width: 8px;
@@ -322,9 +360,9 @@
   flex-shrink: 0;
 }
 
-.sm-led.green  { background: var(--led-color); box-shadow: 0 0 6px var(--led-color); }
-.sm-led.red    { background: #e05555; box-shadow: 0 0 6px #e05555; }
-.sm-led.yellow { background: #d9c89a; box-shadow: 0 0 6px #d9c89a; }
+.sm-led.green  { background: var(--led-btn); }
+.sm-led.red    { background: var(--danger, #c43e3e); }
+.sm-led.yellow { background: var(--warn, #ff9d5c); }
 .sm-led.grey   { background: var(--text-muted); }
 
 /* ── DLL Table ──────────────────────────────────────────────── */
@@ -332,24 +370,26 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
+  table-layout: fixed;
 }
 
 .sm-dll-table th {
   text-align: left;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
   color: var(--text-muted);
   padding: 6px 10px;
-  border-bottom: 1px solid var(--card-border);
+  border-bottom: 2px solid var(--card-border);
 }
 
 .sm-dll-table td {
-  padding: 10px 10px;
+  padding: 10px;
   border-bottom: 1px solid var(--card-border);
   color: var(--text-color);
   vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sm-dll-table tr:last-child td { border-bottom: none; }
@@ -366,19 +406,20 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
+  padding: 9px 14px;
   background: var(--card-bg-alt);
-  border: 1px solid var(--card-border);
+  border: 2px solid var(--card-border);
   border-radius: 12px;
-  transition: background 0.15s;
+  transition: background-color 0.15s;
 }
 
 .sm-game-row:hover { background: var(--button-hover-bg); }
 
 .sm-game-row-name {
   flex: 1;
+  min-width: 0;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-color);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -388,7 +429,8 @@
 .sm-game-row-appid {
   font-size: 11px;
   color: var(--text-muted);
-  font-family: monospace;
+  font-family: 'Outfit', monospace;
+  flex-shrink: 0;
 }
 
 .sm-game-row-actions {
@@ -410,27 +452,29 @@
   font-weight: 600;
   padding: 5px 12px;
   border-radius: 8px;
-  border: 1.5px solid var(--card-border);
+  border: 2px solid var(--card-border);
   background: var(--card-bg-alt);
   color: var(--text-muted);
   cursor: pointer;
   font-family: 'Outfit', sans-serif;
-  transition: all 0.2s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
+
+.sm-log-tab:hover { color: var(--text-color); }
 
 .sm-log-tab.active {
   background: var(--led-btn);
-  border-color: var(--led-btn);
-  color: #fff;
+  border-color: var(--card-border);
+  color: var(--on-led, #241528);
 }
 
 .sm-log-content {
   background: var(--card-bg-alt);
-  border: 1px solid var(--card-border);
+  border: 2px solid var(--card-border);
   border-radius: 12px;
   padding: 14px;
   font-size: 11.5px;
-  font-family: 'Courier New', monospace;
+  font-family: 'Consolas', 'Courier New', monospace;
   color: var(--text-color);
   white-space: pre-wrap;
   overflow-y: auto;
@@ -460,28 +504,30 @@
 .sm-field-full { grid-column: 1 / -1; }
 
 .sm-label {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
   color: var(--text-muted);
 }
 
 .sm-input, .sm-select {
   background: var(--card-bg-alt);
-  border: 1.5px solid var(--card-border);
+  border: 2px solid var(--card-border);
   border-radius: 10px;
-  padding: 9px 12px;
+  padding: 8px 12px;
   font-size: 13px;
   font-family: 'Outfit', sans-serif;
   color: var(--text-color);
   outline: none;
-  transition: border-color 0.2s;
+  transition: border-color 0.18s, box-shadow 0.18s;
   width: 100%;
   box-sizing: border-box;
 }
 
-.sm-input:focus, .sm-select:focus { border-color: var(--led-color); }
+.sm-input:focus, .sm-select:focus {
+  border-color: var(--led-btn);
+  box-shadow: 0 0 0 3px rgba(201, 162, 230, 0.22);
+}
 
 /* ── Toast ──────────────────────────────────────────────────── */
 .sm-toast-wrap {
@@ -495,13 +541,14 @@
 
 .sm-toast {
   background: var(--card-bg);
-  border: 1.5px solid var(--card-border);
+  border: 2px solid var(--card-border);
   border-radius: 12px;
   padding: 10px 18px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-color);
-  box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+  box-shadow: 0 4px 0 var(--card-shadow),
+    0 12px 28px rgba(0, 0, 0, var(--shadow-opacity));
   white-space: normal;
   max-width: min(440px, 82vw);
   word-break: break-word;
@@ -512,8 +559,15 @@
   gap: 8px;
 }
 
-.sm-toast.error { border-color: #e05555; color: #e05555; }
-.sm-toast.success { border-color: var(--led-color); color: var(--led-color); }
+.sm-toast.error {
+  border-color: var(--danger, #c43e3e);
+  color: var(--danger, #c43e3e);
+}
+
+.sm-toast.success {
+  border-color: var(--success, #4d9e6a);
+  color: var(--success, #4d9e6a);
+}
 
 /* Multi-line toasts (install blockers arrive as a list — centring them made
    a four-item list look like one long sentence). */
@@ -537,10 +591,9 @@
 
 /* ── Section header ─────────────────────────────────────────── */
 .sm-section-title {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--text-muted);
   margin: 0 0 10px;
 }
@@ -556,7 +609,7 @@
 /* ── Update panel ───────────────────────────────────────────── */
 .sm-update-card {
   background: var(--card-bg-alt);
-  border: 1px solid var(--card-border);
+  border: 2px solid var(--card-border);
   border-radius: 14px;
   padding: 16px;
   display: flex;
@@ -566,14 +619,13 @@
 
 .sm-update-available {
   border-color: var(--led-btn);
-  background: rgba(142, 116, 163, 0.07);
 }
 
 .sm-update-version {
-  font-size: 22px;
-  font-weight: 900;
+  font-size: 20px;
+  font-weight: 700;
   color: var(--led-btn);
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
 }
 
 .sm-update-body {
@@ -586,7 +638,7 @@
   scrollbar-width: thin;
 }
 
-/* ── Empty state ─────────────────────────────────────────────── */
+/* ── Empty state ────────────────────────────────────────────── */
 .sm-empty {
   text-align: center;
   padding: 36px 16px;
@@ -594,7 +646,7 @@
   font-size: 13px;
 }
 
-/* ── Spinner ─────────────────────────────────────────────────── */
+/* ── Spinner ────────────────────────────────────────────────── */
 .sm-spinner {
   display: inline-block;
   width: 14px;
@@ -607,3 +659,10 @@
 }
 
 @keyframes sm-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-spinner { animation-duration: 1.8s; }
+  .sm-btn, .sm-tab, .sm-game-row, .sm-input, .sm-select {
+    transition: none;
+  }
+}

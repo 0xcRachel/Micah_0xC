@@ -979,18 +979,42 @@ fn wide_to_string(value: &[u16]) -> String {
     String::from_utf16_lossy(&value[..len])
 }
 
+/// True when any live process image matches `exe_name` (case-insensitive).
+///
+/// One Toolhelp snapshot instead of a `powershell Get-Process` spawn. The
+/// graceful shutdown wait polls every 250 ms for up to 20 s, so a process
+/// spawn per poll cost far more wall time than the timeout it enforced - the
+/// UI sat on a spinner for ~26 s and every action looked hung.
+#[cfg(windows)]
+fn process_running_by_name(exe_name: &str) -> bool {
+    let snapshot = match unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) } {
+        Ok(handle) => handle,
+        Err(_) => return false,
+    };
+
+    let mut entry = PROCESSENTRY32W {
+        dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+        ..Default::default()
+    };
+
+    let mut has_entry = unsafe { Process32FirstW(snapshot, &mut entry).is_ok() };
+    let mut found = false;
+    while has_entry {
+        if wide_to_string(&entry.szExeFile).eq_ignore_ascii_case(exe_name) {
+            found = true;
+            break;
+        }
+        has_entry = unsafe { Process32NextW(snapshot, &mut entry).is_ok() };
+    }
+
+    let _ = unsafe { CloseHandle(snapshot) };
+    found
+}
+
 fn is_steam_running() -> bool {
     #[cfg(windows)]
     {
-        hidden_command("powershell")
-            .args([
-                "-NoProfile",
-                "-Command",
-                "if (Get-Process -Name steam -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }",
-            ])
-            .status()
-            .map(|status| status.success())
-            .unwrap_or(false)
+        process_running_by_name("steam.exe")
     }
     #[cfg(not(windows))]
     {
@@ -1007,15 +1031,7 @@ fn is_steam_running() -> bool {
 fn is_steam_webhelper_running() -> bool {
     #[cfg(windows)]
     {
-        hidden_command("powershell")
-            .args([
-                "-NoProfile",
-                "-Command",
-                "if (Get-Process -Name steamwebhelper -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }",
-            ])
-            .status()
-            .map(|status| status.success())
-            .unwrap_or(false)
+        process_running_by_name("steamwebhelper.exe")
     }
     #[cfg(not(windows))]
     {

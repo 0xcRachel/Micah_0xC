@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { invoke } from '@tauri-apps/api/core';
@@ -8,12 +8,31 @@ import SteamImage from './SteamImage';
 gsap.registerPlugin(useGSAP);
 
 // ─── Debounce helper ─────────────────────────────────────────────────────────
+// Returns a callable with `.cancel()` so a manual clear (clear button, result
+// pick) can drop a queued search instead of firing it against an empty field.
+// The pending timer is cleared on unmount too — otherwise a debounced invoke
+// fires after the component is gone.
 function useDebounce(fn, delay) {
   const timer = useRef(null);
-  return useCallback((...args) => {
+  const fnRef = useRef(fn);
+  fnRef.current = fn;
+
+  const cancel = useCallback(() => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => fn(...args), delay);
-  }, [fn, delay]);
+    timer.current = null;
+  }, []);
+
+  const run = useCallback(
+    (...args) => {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => fnRef.current(...args), delay);
+    },
+    [delay],
+  );
+
+  useEffect(() => cancel, [cancel]);
+
+  return useMemo(() => Object.assign(run, { cancel }), [run, cancel]);
 }
 
 // ─── Broken-image fallback (tiny 54x30 placeholder) ──────────────────────────
@@ -74,6 +93,10 @@ const SearchGame = ({ onSelectGame, className = '', style = {} }) => {
       setResults([]);
       setIsOpen(false);
       setActiveIndex(-1);
+      // The bump above already orphaned any in-flight request, so its own
+      // `finally` will skip the reset. Clear the spinner here or a
+      // type-then-delete leaves it spinning forever.
+      setIsLoading(false);
       return;
     }
 
@@ -149,6 +172,12 @@ const SearchGame = ({ onSelectGame, className = '', style = {} }) => {
   const handleItemClick = async (item) => {
     setIsOpen(false);
     setQuery('');
+    setResults([]);
+    setActiveIndex(-1);
+    // A search still in flight would repopulate the field we just cleared.
+    reqId.current += 1;
+    debouncedSearch.cancel();
+    setIsLoading(false);
     setIsLoadingDetail(true);
 
     // Bounce feedback on input
@@ -293,9 +322,17 @@ const SearchGame = ({ onSelectGame, className = '', style = {} }) => {
   const handleFocus = () => {
     if (results.length > 0) setIsOpen(true);
   };
+  // Blur close is deferred so a click on a result still lands; the timer is
+  // tracked so a fast refocus cannot be cancelled by the previous blur.
+  const blurTimer = useRef(null);
   const handleBlur = () => {
-    setTimeout(() => setIsOpen(false), 200);
+    clearTimeout(blurTimer.current);
+    blurTimer.current = setTimeout(() => setIsOpen(false), 200);
   };
+  useEffect(() => () => clearTimeout(blurTimer.current), []);
+  useEffect(() => {
+    if (isOpen) clearTimeout(blurTimer.current);
+  }, [isOpen]);
 
   // ── Keyboard navigation: ↑/↓ move, Enter selects, Esc closes ────────────
   const handleKeyDown = (e) => {
@@ -407,6 +444,13 @@ const SearchGame = ({ onSelectGame, className = '', style = {} }) => {
                 setQuery('');
                 setResults([]);
                 setIsOpen(false);
+                setActiveIndex(-1);
+                // Orphan the request in flight and drop the debounced one, or
+                // a slow response repopulates the field the user just cleared.
+                reqId.current += 1;
+                debouncedSearch.cancel();
+                setIsLoading(false);
+                inputRef.current?.focus?.();
               }}
               style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '2px', display: 'inline-flex' }}
             >
