@@ -252,7 +252,7 @@ const SettingsPage = ({
                         onClick={handleLogin}
                         disabled={busy || loginState === 'waiting' || !supabaseConfigured}
                         className="ml-auto inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-xs font-bold text-white cursor-pointer
-                          bg-[#5865F2] hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed
+                          bg-[var(--remi-chip-bg)] hover:brightness-125 disabled:opacity-50 disabled:cursor-not-allowed
                           transition-all duration-200 whitespace-nowrap"
                         title={supabaseConfigured ? 'Back up & sync your setup with Discord' : 'Supabase not configured'}
                       >
@@ -285,7 +285,7 @@ const SettingsPage = ({
                           className="w-10 h-10 rounded-full object-cover shrink-0"
                         />
                       ) : (
-                        <span className="w-10 h-10 rounded-full bg-[#5865F2] text-white flex items-center justify-center text-base font-black shrink-0">
+                        <span className="w-10 h-10 rounded-full bg-[var(--remi-chip-bg)] text-white flex items-center justify-center text-base font-black shrink-0">
                           {(profile?.displayName ?? '?').charAt(0).toUpperCase()}
                         </span>
                       )}

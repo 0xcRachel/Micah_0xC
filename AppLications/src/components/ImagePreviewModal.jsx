@@ -127,7 +127,7 @@ const SYSTEM_REQUIREMENTS = {
 };
 
 const scoreColor = (s) =>
-  s >= 80 ? 'var(--led-color)' : s >= 60 ? '#c9b083' : '#b85040';
+  s >= 80 ? 'var(--led-color)' : s >= 60 ? '#e8d7a8' : '#b85040';
 
 const ImagePreviewModal = ({ game, onClose }) => {
   const overlayRef = useRef(null);
@@ -581,9 +581,9 @@ const ImagePreviewModal = ({ game, onClose }) => {
                 onClick={handleAutoImport}
                 disabled={downloading}
                 style={{
-                  background: '#c9b083',
+                  background: '#e8d7a8',
                   color: '#fff',
-                  border: '1.5px solid #c9b083',
+                  border: '1.5px solid #e8d7a8',
                   borderRadius: '10px',
                   padding: '8px 16px',
                   fontSize: '11px',
@@ -618,9 +618,9 @@ const ImagePreviewModal = ({ game, onClose }) => {
               <button
                 onClick={handleCheckManifest}
                 style={{
-                  background: '#c9b083',
+                  background: '#e8d7a8',
                   color: '#fff',
-                  border: '1.5px solid #c9b083',
+                  border: '1.5px solid #e8d7a8',
                   borderRadius: '10px',
                   padding: '8px 16px',
                   fontSize: '11px',

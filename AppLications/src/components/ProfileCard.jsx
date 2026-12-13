@@ -12,7 +12,7 @@ gsap.registerPlugin(useGSAP);
  * GameCard (ProfileCard) — Steam-style game info card with animations
  */
 const scoreColor = (s) =>
-  s >= 80 ? 'var(--led-color)' : s >= 60 ? '#c9b083' : '#b85040';
+  s >= 80 ? 'var(--led-color)' : s >= 60 ? '#e8d7a8' : '#b85040';
 
 // Warm the first few cover candidates while the old card animates out, so the
 // swap lands on a decoded frame instead of an empty image box.
@@ -516,7 +516,7 @@ const GameCard = ({
                 onClick={handleAutoImport}
                 disabled={downloading}
                 style={{
-                  background: '#c9b083',
+                  background: '#e8d7a8',
                   color: '#fff',
                   border: '1.5px solid var(--card-border)',
                   borderRadius: '6px',
@@ -551,7 +551,7 @@ const GameCard = ({
               <button
                 onClick={handleCheckManifest}
                 style={{
-                  background: '#c9b083',
+                  background: '#e8d7a8',
                   color: '#fff',
                   border: '1.5px solid var(--card-border)',
                   borderRadius: '6px',
