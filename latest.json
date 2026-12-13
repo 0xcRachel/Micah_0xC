@@ -1,11 +1,11 @@
 {
-  "version": "2.0.5",
-  "notes": "Trang Like: bo vet vang cu tren nut Star on GitHub, hien dung version runtime thay v1.0.0, fallback thanh tien do doi sang lavender.",
-  "pub_date": "2026-12-12T14:05:30Z",
+  "version": "2.0.6",
+  "notes": "Nut Discord ve lavender plum, badge diem chuan champagne, hoan tat bang mau kitsune",
+  "pub_date": "2026-12-13T01:41:39Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRQU0veEFYaE1aU3dCMXI0R1lkdXBiazhrZU9qMWxHRk5wYkpJVTg1V2x2bDgxYXErTTZjRVAyaVNpVGJUR25DS3hpNjZhQlhyNU83OWhaYUd4VnQvKzlEcmhua0FzNkFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDg0MzMwCWZpbGU6TWljYWhfMHhDXzIuMC41X3g2NC1zZXR1cC5leGUKbm1DVDBwM0x3Qk81MXc5Zk9SKzQzV3ExZ1ZqejZrM1lyV2YvemRhTithNHQvam1KTXhuRHI5UFJ3M2ZvZStOeUJLMmtHbjVVS3JBY0FIaXExSUxMQ0E9PQo=",
-      "url": "https://github.com/0xcRachel/Micah_0xC/releases/download/v2.0.5/Micah_0xC_2.0.5_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRQU0veEFYaE1aUytrT0V0dWRaVTUycmREVmN6aFRpR1F0dWVhaWxneGNocXYwTk9RMnlKODNuSnd2dklnVjRDRjRBWjNFQnVvT1J6RWdmTHNmNkxmWHBPbi9GQVdUaHc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTI2MDk5CWZpbGU6TWljYWhfMHhDXzIuMC42X3g2NC1zZXR1cC5leGUKdjRxcTBjN2k4cHBDOE51akJDZFdPZjVzVlEwQnJKNGczNzRNUjlobWJkUUtmb2FoVm4yUktQaktPeXN3WFkvdEcxQnlJdHpYRjl3V1JLeUx5MnVVQmc9PQo=",
+      "url": "https://github.com/0xcRachel/Micah_0xC/releases/download/v2.0.6/Micah_0xC_2.0.6_x64-setup.exe"
     }
   }
 }
