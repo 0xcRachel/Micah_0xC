@@ -1,11 +1,11 @@
 {
-  "version": "2.0.9",
-  "notes": "Pixel dither wave + card swell cho popup Steam manager, retheme lavender",
-  "pub_date": "2026-12-13T04:36:08Z",
+  "version": "2.0.10",
+  "notes": "Dialog welcome kitsune on Steam boot now survives without a frame: falls straight to an unowned native window when steam.exe has no visible top-level window, retries twice if Steam tears it down. Also ships the kitsune-lavender UI pass and the unslopped Steam Manager panel.",
+  "pub_date": "2026-12-13T06:47:06Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRQU0veEFYaE1aUzRkRnNVMFJwenhxN0NXRFRDUHRmRDFrbnFFaFYzVWt2T05PbFVGRTA4dlMzR2lKV0FEWlQ2QlpkQ1N3VTUvRzlUWlJSajBhNE0xUzBFdWdDMUh2bGdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTM2NTY3CWZpbGU6TWljYWhfMHhDXzIuMC45X3g2NC1zZXR1cC5leGUKK2NpdDhLV21icnVKTHh0MFBidWxjTHlHQzhGeGxsV3NzeU9SN0t3cmNlbXd6d3pkVFh1ZWhPVlBCTzl4YkpRemoyUUZQTEZ2aktvWlZVbTZRSSswQVE9PQo=",
-      "url": "https://github.com/0xcRachel/Micah_0xC/releases/download/v2.0.9/Micah_0xC_2.0.9_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRQU0veEFYaE1aUzkzS0JoQ1IxZVBFNHVISHY0VlJBSXZvK0xtenYzdStsOE5wWTBMZWx3d0JuMjJLS2FYUmttVkdnRlZuTFFLS3dYOXVhTmVteTRsdmtzT3VpMjRBMXdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTQ0NDI2CWZpbGU6TWljYWhfMHhDXzIuMC4xMF94NjQtc2V0dXAuZXhlCjhoWnZ5aWx6THFoMXFGWWhWVzlPd1dnTmdPZURVL2ZqaFlMYWRWUzlkT3NDenBNYXZEY3VLM0lsaUxKMnQ0cHJxY09CbzJna0dQaVlpcUZtQW5kakN3PT0K",
+      "url": "https://github.com/0xcRachel/Micah_0xC/releases/download/v2.0.10/Micah_0xC_2.0.10_x64-setup.exe"
     }
   }
 }
