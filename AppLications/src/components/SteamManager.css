@@ -510,6 +510,46 @@
   color: var(--text-muted);
 }
 
+/* Helper copy under a field. Kept off the label line so the control keeps the
+   same baseline as every other field in the grid. */
+.sm-hint {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+/* Native checkbox row. No custom switch: the DLL's dialog writes the same key
+   when the user ticks "don't show again", so the two must look like one control. */
+.sm-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-color);
+}
+
+.sm-check input[type='checkbox'] {
+  flex: none;
+  margin: 2px 0 0;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--remi-accent);
+  cursor: pointer;
+}
+
+.sm-hint code {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 11px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--card-bg-alt);
+  border: 1px solid var(--card-border);
+  color: var(--text-color);
+}
+
 .sm-input, .sm-select {
   background: var(--card-bg-alt);
   border: 2px solid var(--card-border);

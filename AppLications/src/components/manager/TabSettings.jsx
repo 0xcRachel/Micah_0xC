@@ -13,12 +13,23 @@ const DEFAULT_SETTINGS = {
   timeout_recv_ms: 10000,
   lua_paths: [],
   pattern_mirror: '',
+  startup_movie: '',
+  welcome_dialog: true,
+};
+
+const UNKNOWN_PICK = '__custom__';
+
+const movieLabel = (m) => {
+  const mb = (m.size / (1024 * 1024)).toFixed(1);
+  return m.stock ? `${m.name} — bundled (${mb} MB)` : `${m.name} — ${mb} MB`;
 };
 
 const TabSettings = ({ steamDir, show }) => {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [movies, setMovies] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => {
     if (!steamDir) return;
@@ -29,6 +40,15 @@ const TabSettings = ({ steamDir, show }) => {
       .finally(() => setLoading(false));
   }, [steamDir, show]);
 
+  const refreshMovies = () => {
+    if (!steamDir) return;
+    api.listStartupMovies(steamDir)
+      .then(setMovies)
+      .catch(e => show(String(e), 'error', 5000));
+  };
+
+  useEffect(refreshMovies, [steamDir]);
+
   const set = (key, val) => setSettings(prev => ({ ...prev, [key]: val }));
 
   const save = async () => {
@@ -38,7 +58,31 @@ const TabSettings = ({ steamDir, show }) => {
     finally { setSaving(false); }
   };
 
+  const importMovie = async () => {
+    setImporting(true);
+    try {
+      const name = await api.importStartupMovie(steamDir);
+      if (name) {
+        set('startup_movie', name);
+        show(`Copied ${name} into the movies folder. Save to apply.`, 'success', 5000);
+      }
+    } catch (e) { show(String(e), 'error', 6000); }
+    finally { setImporting(false); refreshMovies(); }
+  };
+
+  const openMoviesDir = async () => {
+    try { await api.openStartupMoviesDir(steamDir); }
+    catch (e) { show(String(e), 'error', 5000); }
+  };
+
   if (loading) return <p className="sm-empty"><Spinner /></p>;
+
+  // A pick that is not in the list (a hand-edited absolute path) still has to
+  // show up, or selecting anything would silently discard it.
+  const pick = settings.startup_movie || '';
+  const known = pick === ''
+    || pick.startsWith('steamui:')
+    || movies.some(m => !m.stock && m.name === pick);
 
   return (
     <>
@@ -84,6 +128,63 @@ const TabSettings = ({ steamDir, show }) => {
             value={settings.pattern_mirror}
             placeholder="optional mirror URL"
             onChange={e => set('pattern_mirror', e.target.value)} />
+        </div>
+
+        <div className="sm-field sm-field-full">
+          <label className="sm-check">
+            <input id="setting-welcome-dialog" type="checkbox"
+              checked={!!settings.welcome_dialog}
+              onChange={e => set('welcome_dialog', e.target.checked)} />
+            <span>
+              Show the welcome banner for unowned games injected by Micah_Mode. Ticking
+              "don't show again" inside the banner clears this too, so this is where you
+              turn it back on.
+            </span>
+          </label>
+        </div>
+
+        <div className="sm-field sm-field-full">
+          <label className="sm-label" htmlFor="setting-startup-movie">Big Picture Intro</label>
+          <select id="setting-startup-movie" className="sm-select"
+            value={known ? pick : UNKNOWN_PICK}
+            onChange={e => {
+              if (e.target.value === UNKNOWN_PICK) return;
+              set('startup_movie', e.target.value);
+            }}>
+            <option value="">Steam default (no override)</option>
+            {movies.filter(m => !m.stock).length > 0 && (
+              <optgroup label="In micah_mode\movies">
+                {movies.filter(m => !m.stock).map(m =>
+                  <option key={`own-${m.name}`} value={m.name}>{movieLabel(m)}</option>)}
+              </optgroup>
+            )}
+            <optgroup label="Bundled with Steam">
+              {movies.filter(m => m.stock).map(m =>
+                <option key={`stock-${m.name}`} value={`steamui:${m.name}`}>{movieLabel(m)}</option>)}
+            </optgroup>
+            {!known && <option value={UNKNOWN_PICK}>{pick} — custom path</option>}
+          </select>
+          <p className="sm-hint">
+            Replaces <code>steamui\movies\bigpicture_startup.webm</code> on disk, so Steam
+            plays it instead of the stock intro. The original is kept in
+            <code>micah_mode\movies\.backup</code> and comes back when you clear this. Applies
+            on the next config reload or Steam restart.
+          </p>
+          <div className="sm-action-row" style={{ marginTop: 0 }}>
+            <button id="btn-import-startup-movie" className="sm-btn"
+              disabled={!steamDir || importing}
+              onClick={importMovie}>
+              {importing ? <Spinner /> : null} Import .webm…
+            </button>
+            <button id="btn-open-startup-movies" className="sm-btn"
+              disabled={!steamDir} onClick={openMoviesDir}>
+              Open movies folder
+            </button>
+            <button id="btn-refresh-startup-movies" className="sm-btn"
+              disabled={!steamDir} onClick={refreshMovies}>
+              Refresh list
+            </button>
+          </div>
         </div>
       </div>
 

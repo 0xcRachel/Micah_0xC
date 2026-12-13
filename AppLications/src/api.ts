@@ -40,6 +40,16 @@ export interface ManagerSettings {
   timeout_recv_ms: number;
   lua_paths: string[];
   pattern_mirror: string;
+  /** Bare name inside <steam>\micah_mode\movies, an absolute path, or "steamui:<name>.webm". Empty keeps the stock intro. */
+  startup_movie: string;
+  welcome_dialog: boolean;
+}
+
+export interface StartupMovieEntry {
+  name: string;
+  size: number;
+  /** Bundled with Steam (steamui\movies) rather than dropped in by the user. */
+  stock: boolean;
 }
 
 export type DllState = 'Missing' | 'Managed' | 'Foreign';
@@ -190,6 +200,18 @@ export const importLuaFile = (steamDir: string): Promise<GameConfig | null> =>
 
 export const openLuaDir = (steamDir: string): Promise<void> =>
   call<void>('open_lua_dir', { steamDir });
+
+// ==================== STARTUP MOVIE ====================
+
+export const listStartupMovies = (steamDir: string): Promise<StartupMovieEntry[]> =>
+  call<StartupMovieEntry[]>('list_startup_movies', { steamDir });
+
+export const openStartupMoviesDir = (steamDir: string): Promise<void> =>
+  call<void>('open_startup_movies_dir', { steamDir });
+
+/** Opens a file dialog, copies the pick into the drop-in folder, returns its name. */
+export const importStartupMovie = (steamDir: string): Promise<string | null> =>
+  call<string | null>('import_startup_movie', { steamDir });
 
 // ==================== LUA AUTO IMPORT ====================
 

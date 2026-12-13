@@ -35,16 +35,6 @@ function useDebounce(fn, delay) {
   return useMemo(() => Object.assign(run, { cancel }), [run, cancel]);
 }
 
-// ─── Broken-image fallback (tiny 54x30 placeholder) ──────────────────────────
-const NO_IMAGE_PLACEHOLDER =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="54" height="30">` +
-      `<rect width="100%" height="100%" rx="5" fill="#e6d9e8"/>` +
-      `<text x="50%" y="55%" fill="#6c546c" font-family="Segoe UI, sans-serif" font-size="9" text-anchor="middle">NO IMAGE</text>` +
-      `</svg>`,
-  );
-
 // ─── Multi-proxy fetcher for browser dev mode ───────────────────────────────
 const CORS_PROXIES = [
   (url) => `https://corsproxy.io/?url=${encodeURIComponent(url)}`,
@@ -511,7 +501,7 @@ const SearchGame = ({ onSelectGame, className = '', style = {} }) => {
                 appid={item.appid}
                 src={item.header_image}
                 fallbackSrc={item.fallback_image}
-                placeholderSrc={NO_IMAGE_PLACEHOLDER}
+                variant="thumb"
                 alt={item.name}
                 style={{
                   width: '54px',

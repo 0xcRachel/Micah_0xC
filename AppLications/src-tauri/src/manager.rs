@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+﻿use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 #[cfg(windows)]
@@ -16,6 +16,7 @@ use std::{
 };
 use tauri::path::BaseDirectory;
 use tauri::Manager;
+use toml_edit::{value, Array, Document, Item, Table};
 
 use crate::core::config;
 use crate::core::error::{code, AppError};
@@ -47,7 +48,7 @@ const OPENLUA_API_BASE: &str = "https://api.openlua.cloud";
 const OPENLUA_DOWNLOAD_PATH: &str = "/download/";
 const OPENLUA_FINGERPRINT_PATH: &str = "/fingerprint";
 /// Mirror HEAD probes run concurrently, but a 200-depot game must not open 200
-/// sockets at once — some CDNs start answering 429 above ~16.
+/// sockets at once â€” some CDNs start answering 429 above ~16.
 const MIRROR_PROBE_CONCURRENCY: usize = 12;
 /// Manifest downloads per seed run. Manifests are 1-40 MB; 6 keeps the pipe
 /// busy without starving the UI thread's other requests.
@@ -69,6 +70,13 @@ pub struct ManagerSettings {
     pub timeout_recv_ms: u64,
     pub lua_paths: Vec<String>,
     pub pattern_mirror: String,
+    // [ui] keys. `startup_movie` is a file name inside
+    // <steam>\micah_mode\movies, an absolute path, or "steamui:<name>.webm".
+    // Empty keeps the stock Big Picture intro.
+    #[serde(default)]
+    pub startup_movie: String,
+    #[serde(default = "default_true")]
+    pub welcome_dialog: bool,
 }
 
 impl Default for ManagerSettings {
@@ -82,6 +90,8 @@ impl Default for ManagerSettings {
             timeout_recv_ms: 10000,
             lua_paths: Vec::new(),
             pattern_mirror: String::new(),
+            startup_movie: String::new(),
+            welcome_dialog: true,
         }
     }
 }
@@ -235,7 +245,7 @@ pub struct AutoImportResult {
     /// pins absent from `/api/manifests`, or DB rows the Lua does not pin.
     #[serde(default)]
     pub manifests_db_missing: Vec<u32>,
-    /// Depots with a manifest pin but no decryption key in the Lua —
+    /// Depots with a manifest pin but no decryption key in the Lua â€”
     /// encrypted content stays locked until a key is added.
     #[serde(default)]
     pub no_key_depots: Vec<u32>,
@@ -534,7 +544,7 @@ fn steam_lock_error(name: &str, err: &std::io::Error) -> AppError {
 }
 
 /// Copy one DLL into the Steam root, escalating only when Windows says the
-/// write was denied. A lock violation means Steam still has the image mapped —
+/// write was denied. A lock violation means Steam still has the image mapped â€”
 /// elevation cannot fix that, so it gets its own message.
 fn copy_dll_into_steam(src: &Path, dst: &Path, name: &str) -> Result<()> {
     match fs::copy(src, dst) {
@@ -703,7 +713,7 @@ pub fn remove_dlls_from_dir<P: AsRef<Path>>(steam_dir: P) -> Result<()> {
         ));
     }
     // The manifest only lists what this app installed. A user who imported an
-    // older build has no matching hash, so the names are the source of truth —
+    // older build has no matching hash, so the names are the source of truth â€”
     // an unremovable DLL that "removed successfully" is the worse outcome.
     let mut names: Vec<String> = read_manifest(&steam_dir)
         .map(|manifest| manifest.dlls.into_keys().collect())
@@ -766,7 +776,7 @@ pub fn scan_state_with_assets<P: AsRef<Path>, Q: AsRef<Path>>(
     let asset_path = assets_dir.as_ref().map(|path| path.as_ref().to_path_buf());
     let missing_dll_resources = missing_resources(asset_path.as_deref());
     let module_scan = scan_steam_modules();
-    // Scan the DLLs in parallel — each does its own file I/O + hashing.
+    // Scan the DLLs in parallel â€” each does its own file I/O + hashing.
     let steam_dir_ref = &steam_dir;
     let asset_path_ref = asset_path.as_deref();
     let module_scan_ref = &module_scan;
@@ -813,7 +823,7 @@ fn dll_status(
     let target_exists = target.exists();
 
     // Fast path: hashes can only match when both files exist with the same
-    // size — otherwise skip hashing the 12MB DLLs entirely (the common case
+    // size â€” otherwise skip hashing the 12MB DLLs entirely (the common case
     // right after a Steam update or a missing install).
     let sizes_equal = match (&resource, target_exists) {
         (Some(r), true) => {
@@ -1126,7 +1136,7 @@ fn escape_powershell_single_quoted(value: &str) -> String {
 // ==================== STEAM PROCESS MANAGEMENT ====================
 
 /// How long to wait for a graceful `-shutdown` before force-killing.
-/// Steam saves state, closes webhelper, etc. — 4s was far too short and
+/// Steam saves state, closes webhelper, etc. â€” 4s was far too short and
 /// caused force-kills that made the next launch hang ("Not Responding").
 const GRACEFUL_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(20);
 /// How long to wait after a force-kill before giving up.
@@ -1432,7 +1442,7 @@ pub fn ensure_lua_scripts_dir(app: &tauri::AppHandle) -> Result<PathBuf> {
     lua_scripts_dir(app)
 }
 
-// ── game name cache ──────────────────────────────────────────────────
+// â”€â”€ game name cache â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Stores Steam Store app names next to `lua_scripts` in app_data so the
 // Games tab renders instantly on every visit instead of re-querying the
 // network. Entries expire after NAME_CACHE_TTL_SECS.
@@ -1612,7 +1622,7 @@ pub fn upsert_game_in_dir<P: AsRef<Path>>(steam_dir: P, game: &GameConfig) -> Re
 pub fn delete_game_from_dir<P: AsRef<Path>>(steam_dir: P, appid: u32) -> Result<String> {
     let steam_dir = validate_steam_dir(steam_dir)?;
     let mut removed: Vec<String> = Vec::new();
-    // 1. Micah Lua (enabled + disabled variants) — stops the DLL from
+    // 1. Micah Lua (enabled + disabled variants) â€” stops the DLL from
     // unlocking/showing the game on the next license refresh.
     let lua_dir = lua_dir(&steam_dir);
     for enabled in [true, false] {
@@ -1622,7 +1632,7 @@ pub fn delete_game_from_dir<P: AsRef<Path>>(steam_dir: P, appid: u32) -> Result<
             removed.push(display_path(&path));
         }
     }
-    // 2. Steam appmanifest — THIS is what keeps the game visible in the Steam
+    // 2. Steam appmanifest â€” THIS is what keeps the game visible in the Steam
     // library after the Lua is gone. Backup first, then remove. Game files in
     // steamapps/common are intentionally kept (user removes them in Explorer
     // if wanted); without the manifest Steam shows the game as uninstalled.
@@ -1647,7 +1657,7 @@ pub fn delete_game_from_dir<P: AsRef<Path>>(steam_dir: P, appid: u32) -> Result<
         ).into());
     }
     Ok(format!(
-        "deleted {} — restart Steam to refresh the library (game files in steamapps/common were kept)",
+        "deleted {} â€” restart Steam to refresh the library (game files in steamapps/common were kept)",
         removed.join(", ")
     ))
 }
@@ -1804,7 +1814,7 @@ fn register_lua_scripts_path(steam_dir: &Path, scripts_dir: &Path) -> Result<boo
                     && comparable_path(Path::new(candidate)) == comparable_path(scripts_dir)
             })
     }) {
-        // Already registered — still make sure the [manifest] provider
+        // Already registered â€” still make sure the [manifest] provider
         // section exists (default = wudrm) so Micah_Mode.dll never falls
         // back to the dead opensteamtool provider on older/hand-made
         // configs.
@@ -1909,7 +1919,7 @@ pub async fn auto_save_and_import_lua(
     lua_content: Option<&str>,
     node_base_url: Option<&str>,
 ) -> Result<AutoImportResult> {
-    // House API base (param → env → production default), resolved once so the
+    // House API base (param â†’ env â†’ production default), resolved once so the
     // bundle fetch and the manifests verify below cannot disagree on origin.
     let base = config::resolve_node_base(node_base_url);
     // 0. Prepare per-script payloads: name hint + raw content.
@@ -1928,7 +1938,7 @@ pub async fn auto_save_and_import_lua(
         None => {
             // House API only: one bundle call carries lua + depots + mirrors.
             // No external sources (steamtools/ManifestHub) on this path, and
-            // the bundle answers 200 + lua:null for unknown appids — so a
+            // the bundle answers 200 + lua:null for unknown appids â€” so a
             // usable script (not the status) is the not-in-DB signal.
             let mut pulled: Option<String> = None;
             if let Some(b) = providers::fetch_bundle(&base, appid).await {
@@ -1962,7 +1972,7 @@ pub async fn auto_save_and_import_lua(
                 Some(text) => vec![(format!("{appid}.lua"), text)],
                 None => {
                     return Err(format!(
-                        "Game {appid} chưa có trong DB micah-lua — bổ sung qua menu rồi thử lại"
+                        "Game {appid} chÆ°a cÃ³ trong DB micah-lua â€” bá»• sung qua menu rá»“i thá»­ láº¡i"
                     ).into())
                 }
             }
@@ -1970,7 +1980,7 @@ pub async fn auto_save_and_import_lua(
     };
 
     // 0b. Strip junk manifest pins (non-numeric GIDs / bad depots) from pulled
-    // scripts BEFORE persisting — Steam 401s on them and the download loops
+    // scripts BEFORE persisting â€” Steam 401s on them and the download loops
     // at 0%. Purged depots surface as missing in the verify step below.
     for (_, content) in scripts.iter_mut() {
         let (cleaned, removed) = purge_invalid_gid_pins(content);
@@ -2005,7 +2015,7 @@ pub async fn auto_save_and_import_lua(
     };
 
     // 3. Import the first script as the managed G-{appid}.lua into
-    //    <steam>/config/lua — the exact directory Micah_Mode.dll's
+    //    <steam>/config/lua â€” the exact directory Micah_Mode.dll's
     //    LuaFileWatcher watches. It hot-reloads the file instantly, so no
     //    Steam restart or manual import is needed.
     let (_, first_content) = &scripts[0];
@@ -2025,12 +2035,12 @@ pub async fn auto_save_and_import_lua(
     game.enabled = true;
     upsert_game_in_dir(&steam, &game)?;
 
-    // 3b. Verify manifest/key coverage against the house DB — no downloads.
+    // 3b. Verify manifest/key coverage against the house DB â€” no downloads.
     // When the Lua came from the bundle, its pins ARE fresh DB state, so the
     // in-hand depot list is the reference (no second API call). Otherwise the
     // pins are cross-checked against GET /api/manifests (best-effort: a 404
     // or network error only widens the warning list, never fails the import).
-    // Missing keys/GIDs are reported, never fatal — cf. CS2/Elden Ring which
+    // Missing keys/GIDs are reported, never fatal â€” cf. CS2/Elden Ring which
     // ship keyless depots in the DB itself.
     let pins: std::collections::HashMap<u32, String> = find_manifest_entries(first_content)
         .into_iter()
@@ -2117,7 +2127,7 @@ pub async fn check_lua_manifest(appid: u32) -> Result<bool> {
 }
 
 /// Fetch the Lua script for the given AppID from the internal Micah Lua API.
-/// Returns (name, content) pairs — a single entry whose content is the full
+/// Returns (name, content) pairs â€” a single entry whose content is the full
 /// script (the API serves one pre-rendered Lua blob per AppID, so no
 /// per-file listing is needed like the old ManifestHub2 repository).
 pub async fn fetch_manifest_lua_files(appid: u32) -> Result<Vec<(String, String)>> {
@@ -2384,12 +2394,12 @@ pub async fn fetch_openlua_lua_file(
     let detail = body.get("error").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let message = match (status.as_u16(), code.as_str()) {
         (404, "NOT_FOUND") => format!("File not found for AppID {file_id}"),
-        (429, _) => "Rate limited — wait a moment".into(),
+        (429, _) => "Rate limited â€” wait a moment".into(),
         (403, "ACCESS_DENIED") | (403, "AUTH_REQUIRED") | (403, "VPN_BLOCKED") => {
             format!("Download blocked: {}", if detail.is_empty() { code } else { detail })
         }
         (_, "CAPTCHA_FAILED") | (_, "CAPTCHA_REQUIRED") => {
-            "Captcha token was rejected — solve the challenge again".into()
+            "Captcha token was rejected â€” solve the challenge again".into()
         }
         _ => format!("{} (HTTP {status})", if detail.is_empty() { code } else { detail }),
     };
@@ -2518,14 +2528,14 @@ pub async fn test_openlua_token(
     let detail = body.get("error").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let (valid, message) = match (status.as_u16(), code.as_str()) {
         (404, "NOT_FOUND") => (false, format!("File not found for AppID {file_id}")),
-        (429, _) => (false, "Rate limited — wait a moment".into()),
+        (429, _) => (false, "Rate limited â€” wait a moment".into()),
         (403, "ACCESS_DENIED") | (403, "AUTH_REQUIRED") | (403, "VPN_BLOCKED") => (
             false,
             format!("Download blocked: {}", if detail.is_empty() { &code } else { &detail }),
         ),
         (_, "CAPTCHA_FAILED") | (_, "CAPTCHA_REQUIRED") => (
             false,
-            "Captcha token was rejected — solve the challenge again".into(),
+            "Captcha token was rejected â€” solve the challenge again".into(),
         ),
         _ => (false, format!("{} (HTTP {status})", if detail.is_empty() { &code } else { &detail })),
     };
@@ -2543,6 +2553,118 @@ pub fn open_lua_dir_for_steam<P: AsRef<Path>>(steam_dir: P) -> Result<()> {
     let lua_dir = lua_dir(&steam_dir);
     fs::create_dir_all(&lua_dir).map_err(AppError::from)?;
     open_dir(&lua_dir)
+}
+
+// ==================== STARTUP MOVIE ====================
+// Big Picture plays <steam>\steamui\movies\bigpicture_startup.webm. steamwebhelper
+// opens that file itself, so the DLL cannot hook the read; it swaps the bytes on
+// disk instead. These helpers own the user-facing half: the drop-in folder, the
+// pick list, and validation before a file is offered to the DLL.
+
+pub const WEBM_MAGIC: [u8; 4] = [0x1A, 0x45, 0xDF, 0xA3];
+const MOVIE_MIN_BYTES: u64 = 4 * 1024;
+const MOVIE_MAX_BYTES: u64 = 512 * 1024 * 1024;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct StartupMovieEntry {
+    pub name: String,
+    pub size: u64,
+    /// Steam's own bundled asset (steamui\movies), not a user drop-in.
+    pub stock: bool,
+}
+
+pub fn startup_movies_dir<P: AsRef<Path>>(steam_dir: P) -> PathBuf {
+    steam_dir.as_ref().join("micah_mode").join("movies")
+}
+
+fn collect_webm(dir: &Path, stock: bool, out: &mut Vec<StartupMovieEntry>) {
+    let Ok(read) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in read.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(OsStr::to_str) else {
+            continue;
+        };
+        if !name.to_ascii_lowercase().ends_with(".webm") {
+            continue;
+        }
+        out.push(StartupMovieEntry {
+            name: name.to_string(),
+            size: entry.metadata().map(|m| m.len()).unwrap_or(0),
+            stock,
+        });
+    }
+}
+
+pub fn list_startup_movies<P: AsRef<Path>>(steam_dir: P) -> Result<Vec<StartupMovieEntry>> {
+    let steam_dir = validate_steam_dir(steam_dir)?;
+    let mut entries = Vec::new();
+    collect_webm(&startup_movies_dir(&steam_dir), false, &mut entries);
+    collect_webm(&steam_dir.join("steamui").join("movies"), true, &mut entries);
+    entries.sort_by(|a, b| (!a.stock, &a.name).cmp(&(!b.stock, &b.name)));
+    Ok(entries)
+}
+
+/// Copies a user-picked .webm into the drop-in folder and returns its bare name.
+/// The DLL only ever sees a file name, so the copy is the point: the user's
+/// source can live anywhere.
+pub fn import_startup_movie<P: AsRef<Path>, Q: AsRef<Path>>(
+    steam_dir: P,
+    source_path: Q,
+) -> Result<String> {
+    let steam_dir = validate_steam_dir(steam_dir)?;
+    let source = source_path.as_ref();
+    let file_name = source
+        .file_name()
+        .and_then(OsStr::to_str)
+        .ok_or_else(|| "Invalid file name".to_string())?
+        .to_string();
+    if !file_name.to_ascii_lowercase().ends_with(".webm") {
+        return Err("Only .webm files are supported".to_string().into());
+    }
+
+    let meta = fs::metadata(source).map_err(AppError::from)?;
+    if !meta.is_file() {
+        return Err("That path is not a file".to_string().into());
+    }
+    if meta.len() < MOVIE_MIN_BYTES {
+        return Err("File is too small to be a video".to_string().into());
+    }
+    if meta.len() > MOVIE_MAX_BYTES {
+        return Err("File is larger than 512 MB".to_string().into());
+    }
+    {
+        let mut head = [0u8; 4];
+        let mut handle = fs::File::open(source).map_err(AppError::from)?;
+        handle.read_exact(&mut head).map_err(AppError::from)?;
+        if head != WEBM_MAGIC {
+            return Err("Not a WebM file (bad EBML header)".to_string().into());
+        }
+    }
+
+    let dir = startup_movies_dir(&steam_dir);
+    fs::create_dir_all(&dir).map_err(AppError::from)?;
+    let target = dir.join(&file_name);
+    let same = source
+        .canonicalize()
+        .ok()
+        .zip(target.canonicalize().ok())
+        .is_some_and(|(a, b)| a == b);
+    if !same {
+        fs::copy(source, &target).map_err(AppError::from)?;
+    }
+    Ok(file_name)
+}
+
+pub fn open_startup_movies_dir_for_steam<P: AsRef<Path>>(steam_dir: P) -> Result<()> {
+    let steam_dir = validate_steam_dir(steam_dir)?;
+    let dir = startup_movies_dir(&steam_dir);
+    fs::create_dir_all(&dir).map_err(AppError::from)?;
+    open_dir(&dir)
 }
 
 pub fn render_game_lua(game: &GameConfig) -> Result<String> {
@@ -2622,7 +2744,7 @@ fn parse_legacy_game_lua(file_name: &str, text: &str) -> Option<GameConfig> {
         .or_else(|| find_comment_value(text, "AppId").and_then(|value| value.parse().ok()))
         .or_else(|| entries.first().map(|entry| entry.appid))?;
     let name = find_comment_value(text, "Name")
-        .or_else(|| find_comment_value(text, "备注"))
+        .or_else(|| find_comment_value(text, "å¤‡æ³¨"))
         .unwrap_or_else(|| format!("App {appid}"));
     let depot_key = entries
         .iter()
@@ -2787,7 +2909,7 @@ fn unquote_lua_string(value: &str) -> Option<String> {
 
 /// A manifest GID is usable only when it is all digits. Junk like
 /// "newgid999", "" or "0" 401s on Steam and leaves the download looping at
-/// 0% — it must never reach `G-*.lua` / `depotcache`. Mirrors the house
+/// 0% â€” it must never reach `G-*.lua` / `depotcache`. Mirrors the house
 /// `lib/validate.ts` semantics (backend CHECK constraints are not live yet,
 //  so the app defends here too).
 fn is_valid_gid(gid: &str) -> bool {
@@ -2923,6 +3045,14 @@ pub fn load_settings_from_dir<P: AsRef<Path>>(steam_dir: P) -> Result<ManagerSet
             settings.pattern_mirror = mirror.to_string();
         }
     }
+    if let Some(ui) = value.get("ui").and_then(|v| v.as_table()) {
+        if let Some(movie) = ui.get("startup_movie").and_then(|v| v.as_str()) {
+            settings.startup_movie = movie.to_string();
+        }
+        if let Some(welcome) = ui.get("welcome_dialog").and_then(|v| v.as_bool()) {
+            settings.welcome_dialog = welcome;
+        }
+    }
 
     Ok(settings)
 }
@@ -2933,29 +3063,107 @@ pub fn save_settings_to_dir<P: AsRef<Path>>(
 ) -> Result<()> {
     let steam_dir = validate_steam_dir(steam_dir)?;
     validate_settings(settings)?;
-    let lua_paths = settings
-        .lua_paths
-        .iter()
-        .map(|path| format!("\"{}\"", escape_toml(path)))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let mut text = format!(
-        "[log]\nlevel = \"{}\"\n\n[manifest]\nurl = \"{}\"\ntimeout_resolve_ms = {}\ntimeout_connect_ms = {}\ntimeout_send_ms = {}\ntimeout_recv_ms = {}\n\n[lua]\npaths = [{}]\n",
-        escape_toml(&settings.log_level),
-        escape_toml(&settings.manifest_url),
-        settings.timeout_resolve_ms,
-        settings.timeout_connect_ms,
-        settings.timeout_send_ms,
-        settings.timeout_recv_ms,
-        lua_paths
-    );
-    if !settings.pattern_mirror.trim().is_empty() {
-        text.push_str(&format!(
-            "\n[pattern]\nmirror = \"{}\"\n",
-            escape_toml(settings.pattern_mirror.trim())
-        ));
+    let path = steam_dir.join("micah_mode.toml");
+
+    // Edit the document, do not re-serialise a Value tree. The file carries
+    // sections this UI does not own ([ui] startup_movie, [pattern] mirror,
+    // anything a later build adds) plus hand-written comment blocks. A Value
+    // round-trip drops every comment and sorts every table, so the note above
+    // the intro pick used to vanish on save.
+    let existing = fs::read_to_string(&path).unwrap_or_default();
+    let mut doc = existing.parse::<Document>().unwrap_or_default();
+
+    {
+        let log = settings_table(&mut doc, "log");
+        set_str(log, "level", &settings.log_level);
     }
-    fs::write(steam_dir.join("micah_mode.toml"), text).map_err(AppError::from)
+    {
+        let manifest = settings_table(&mut doc, "manifest");
+        set_str(manifest, "url", &settings.manifest_url);
+        set_int(manifest, "timeout_resolve_ms", settings.timeout_resolve_ms);
+        set_int(manifest, "timeout_connect_ms", settings.timeout_connect_ms);
+        set_int(manifest, "timeout_send_ms", settings.timeout_send_ms);
+        set_int(manifest, "timeout_recv_ms", settings.timeout_recv_ms);
+    }
+    {
+        let lua = settings_table(&mut doc, "lua");
+        let mut paths = Array::new();
+        for path in &settings.lua_paths {
+            paths.push(path.as_str());
+        }
+        set_item(lua, "paths", value(paths));
+    }
+    {
+        let pattern = settings_table(&mut doc, "pattern");
+        let mirror = settings.pattern_mirror.trim();
+        if mirror.is_empty() {
+            pattern.remove("mirror");
+        } else {
+            set_str(pattern, "mirror", mirror);
+        }
+    }
+    {
+        let ui = settings_table(&mut doc, "ui");
+        let movie = settings.startup_movie.trim();
+        if movie.is_empty() {
+            ui.remove("startup_movie");
+        } else {
+            set_str(ui, "startup_movie", movie);
+        }
+        set_bool(ui, "welcome_dialog", settings.welcome_dialog);
+    }
+    remove_if_empty(&mut doc, "pattern");
+
+    fs::write(&path, doc.to_string()).map_err(AppError::from)
+}
+
+fn settings_table<'a>(doc: &'a mut Document, name: &str) -> &'a mut Table {
+    let table = doc.as_table_mut();
+    let entry = table
+        .entry(name)
+        .or_insert_with(|| Item::Table(Table::new()));
+    if !entry.is_table() {
+        *entry = Item::Table(Table::new());
+    }
+    entry
+        .as_table_mut()
+        .expect("entry was just forced to a table")
+}
+
+fn remove_if_empty(doc: &mut Document, name: &str) {
+    let table = doc.as_table_mut();
+    let empty = table
+        .get(name)
+        .and_then(Item::as_table)
+        .is_some_and(Table::is_empty);
+    if empty {
+        table.remove(name);
+    }
+}
+
+/// Overwrite an item but keep the decor it already carries, so the comment
+/// block above a key survives the write.
+fn set_item(table: &mut Table, key: &str, item: Item) {
+    let decor = table
+        .get(key)
+        .and_then(Item::as_value)
+        .map(|v| v.decor().clone());
+    table.insert(key, item);
+    if let (Some(decor), Some(new)) = (decor, table.get_mut(key).and_then(Item::as_value_mut)) {
+        *new.decor_mut() = decor;
+    }
+}
+
+fn set_str(table: &mut Table, key: &str, value_: &str) {
+    set_item(table, key, value(value_));
+}
+
+fn set_int(table: &mut Table, key: &str, value_: u64) {
+    set_item(table, key, value(value_ as i64));
+}
+
+fn set_bool(table: &mut Table, key: &str, value_: bool) {
+    set_item(table, key, value(value_));
 }
 
 fn read_u64(table: &toml::map::Map<String, toml::Value>, key: &str, default: u64) -> u64 {
@@ -3122,7 +3330,7 @@ pub async fn fetch_app_metadata(appid: u32) -> Result<AppMetadata> {
     if appid == 0 {
         return Err("AppId must be greater than zero".into());
     }
-    // SteamSpy API — works when store.steampowered.com is blocked
+    // SteamSpy API â€” works when store.steampowered.com is blocked
     let url = format!("https://steamspy.com/api.php?request=appdetails&appid={appid}");
     let value: Value = reqwest::Client::new()
         .get(&url)
@@ -3205,7 +3413,7 @@ pub async fn search_steam_games(query: &str) -> Result<Vec<SearchResult>> {
     Ok(merged)
 }
 
-/// Shared HTTP client (connection reuse — previously every keystroke built a
+/// Shared HTTP client (connection reuse â€” previously every keystroke built a
 /// new client). Per-request UA/timeout overrides preserve each API's needs.
 fn store_client() -> reqwest::Client {
     static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
@@ -3375,8 +3583,13 @@ async fn steamcmd_image_for(client: &reqwest::Client, appid: u32) -> Option<Stri
         }
     }
 
-    if let Ok(mut guard) = cache.lock() {
-        guard.insert(appid, resolved.clone());
+    // Only successful lookups are cached. A transient SteamCMD timeout must not
+    // pin an app to "no art" for the rest of the session (that negative cache
+    // made a whole search page fall back to the same placeholder art).
+    if let Some(image) = resolved.as_ref() {
+        if let Ok(mut guard) = cache.lock() {
+            guard.insert(appid, Some(image.clone()));
+        }
     }
     resolved
 }
@@ -3533,7 +3746,7 @@ fn parse_cheapshark_results(value: &Value, query: &str) -> Vec<SearchResult> {
             break;
         }
     }
-    // Rank prefix matches first (stable — API order kept within each group).
+    // Rank prefix matches first (stable â€” API order kept within each group).
     results.sort_by_key(|r| !r.name.to_lowercase().starts_with(&needle));
     results
 }
@@ -3544,7 +3757,7 @@ pub async fn get_steam_game_detail(appid: u32) -> Result<GameDetail> {
     }
     let client = store_client();
     // Store (rich: description, requirements, price, metacritic) + SteamSpy
-    // (review score) in parallel — each covers the other's blind spots
+    // (review score) in parallel â€” each covers the other's blind spots
     // (store blocked in VN, Spy stale/missing new games and extras).
     let (store, spy) = tokio::join!(
         fetch_store_detail(&client, appid),
@@ -3715,7 +3928,7 @@ fn merge_store_spy(appid: u32, store: StoreDetail, spy: Option<GameDetail>) -> G
 
 /// SteamSpy detail (review score that the store API lacks). None on failure.
 async fn fetch_spy_detail(client: &reqwest::Client, appid: u32) -> Option<GameDetail> {
-    // SteamSpy API — works when store.steampowered.com is blocked
+    // SteamSpy API â€” works when store.steampowered.com is blocked
     let spy_url = format!(
         "https://steamspy.com/api.php?request=appdetails&appid={appid}"
     );
@@ -3766,7 +3979,7 @@ async fn fetch_spy_detail(client: &reqwest::Client, appid: u32) -> Option<GameDe
         .filter(|s| !s.is_empty())
         .collect();
 
-    // SteamSpy tags object → extract keys as categories
+    // SteamSpy tags object â†’ extract keys as categories
     let categories: Vec<String> = data
         .get("tags")
         .and_then(Value::as_object)
@@ -3838,10 +4051,10 @@ async fn fetch_spy_detail(client: &reqwest::Client, appid: u32) -> Option<GameDe
     })
 }
 
-/// ── manifest gid refresh (steamcmd.net) ────────────────────────────────
+/// â”€â”€ manifest gid refresh (steamcmd.net) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 ///
 /// Steam answers manifest downloads with 401 once a Lua pins a superseded
-/// manifest gid (games update → the public branch moves on). steamcmd.net
+/// manifest gid (games update â†’ the public branch moves on). steamcmd.net
 /// mirrors live PICS data including CURRENT public gids per depot, and is
 /// reachable from networks where Steam Store domains are DNS-blocked.
 
@@ -3987,7 +4200,7 @@ pub async fn refresh_manifest_gids_for_paths(
             }
         };
         // Drop junk pins (non-numeric GIDs) left by older DB rows before
-        // parsing — otherwise the file can never re-render clean.
+        // parsing â€” otherwise the file can never re-render clean.
         let (text, removed_junk) = purge_invalid_gid_pins(&text);
         if removed_junk > 0 {
             match fs::write(path, &text) {
@@ -4042,7 +4255,7 @@ pub async fn refresh_manifest_gids_for_paths(
                     "refresh",
                     done,
                     total,
-                    format!("depot {}: {} → {}", entry.depot_id, entry.old_gid, entry.new_gid),
+                    format!("depot {}: {} â†’ {}", entry.depot_id, entry.old_gid, entry.new_gid),
                 );
                 result.updated.push(entry);
             }
@@ -4110,7 +4323,7 @@ pub async fn refresh_manifest_gids(
 // `<steam>/depotcache/<depot>_<gid>.manifest` and pins the matching GID in
 // `G-<appid>.lua`. A cached manifest lets Steam skip the manifest-request-
 // code step entirely, which is the only working path for games the account
-// does not own (server-side 401 gate — no client bypass exists).
+// does not own (server-side 401 gate â€” no client bypass exists).
 // Binary hosts are supplied by the house backend (micah-lua bundle
 // `mirrors`) combined with the external raw fallback below. The app never
 // trusts a URL blindly: every candidate is HEAD-checked (concurrently)
@@ -4121,7 +4334,7 @@ pub async fn refresh_manifest_gids(
 const HUB3_RAW_TEMPLATE: &str = "https://raw.githubusercontent.com/steamtools-games/ManifestHub3/{appid}/{depot}_{gid}.manifest";
 
 /// External raw fallback URL for one depot manifest (HEAD-checked by the
-/// caller — Hub3's per-app layout comes and goes, so never trust blindly).
+/// caller â€” Hub3's per-app layout comes and goes, so never trust blindly).
 pub fn hub3_raw_url(appid: u32, depot: u32, gid: &str) -> String {
     HUB3_RAW_TEMPLATE
         .replace("{appid}", &appid.to_string())
@@ -4330,7 +4543,7 @@ fn resolve_steam_dir_opt(steam_dir: Option<&str>) -> Result<std::path::PathBuf> 
 fn read_game_lua(steam_dir: &std::path::Path, appid: u32) -> Result<String> {
     let path = lua_dir(steam_dir).join(format!("G-{appid}.lua"));
     std::fs::read_to_string(&path).map_err(|_| {
-        AppError::new(code::LUA_MISSING, format!("G-{appid}.lua not found — import Lua first"))
+        AppError::new(code::LUA_MISSING, format!("G-{appid}.lua not found â€” import Lua first"))
     })
 }
 
@@ -4341,19 +4554,19 @@ fn read_game_lua(steam_dir: &std::path::Path, appid: u32) -> Result<String> {
 /// Both used to be gated on the caller passing `node_base_url`, so the common
 /// path (frontend sends `null`) skipped the bundle entirely and went straight to
 /// a GitHub raw template that is frequently stale. Now the bundle is always
-/// consulted — `config::resolve_node_base` supplies the production origin when
-/// the caller passes nothing — and Hub3 is the fallback, not the default.
+/// consulted â€” `config::resolve_node_base` supplies the production origin when
+/// the caller passes nothing â€” and Hub3 is the fallback, not the default.
 ///
 /// Every candidate is HEAD-checked concurrently. Depots with no working URL
-/// resolve to "" (= missing → manifest-code flow).
+/// resolve to "" (= missing â†’ manifest-code flow).
 async fn resolve_mirror_urls(
     appid: u32,
     live: &[(u32, String)],
     node_base_url: Option<&str>,
 ) -> Vec<(u32, String, String)> {
-    // depot -> (gid của file, url). GID KHÔNG lấy từ steamcmd.net khi server
-    // đã trả file: depot đã pin có bản vault cũ hơn bản live, nên GID phải theo
-    // file. Đây chính là chỗ "chéo sang" từ chỉ mục sang file thật.
+    // depot -> (gid cá»§a file, url). GID KHÃ”NG láº¥y tá»« steamcmd.net khi server
+    // Ä‘Ã£ tráº£ file: depot Ä‘Ã£ pin cÃ³ báº£n vault cÅ© hÆ¡n báº£n live, nÃªn GID pháº£i theo
+    // file. ÄÃ¢y chÃ­nh lÃ  chá»— "chÃ©o sang" tá»« chá»‰ má»¥c sang file tháº­t.
     let mut table: std::collections::HashMap<u32, (String, String)> =
         std::collections::HashMap::new();
 
@@ -4439,7 +4652,7 @@ async fn seed_manifests_inner(
         .map(keyed_depots_in_lua)
         .unwrap_or_default();
     let depotcache = steam.join("depotcache");
-    // Drop depotcache files with non-numeric GIDs — Steam never creates
+    // Drop depotcache files with non-numeric GIDs â€” Steam never creates
     // these, only junk pins could have produced them. Numeric-but-stale files
     // are left alone; Steam may still use them.
     if let Ok(entries) = std::fs::read_dir(&depotcache) {
@@ -4484,7 +4697,7 @@ async fn seed_manifests_inner(
             to_download.push((*depot_id, gid.clone(), url.clone()));
         }
     }
-    // Phase 2: download manifests song song (giới hạn bởi JoinSet, Micah pending 4-8 depot)
+    // Phase 2: download manifests song song (giá»›i háº¡n bá»Ÿi JoinSet, Micah pending 4-8 depot)
     if !to_download.is_empty() {
         let mut join_set: tokio::task::JoinSet<(u32, String, std::result::Result<Vec<u8>, String>)> =
             tokio::task::JoinSet::new();
@@ -4606,7 +4819,7 @@ async fn seed_manifests_inner(
                 }
             }
         } else {
-            result.warnings.push(format!("G-{appid}.lua not found — import Lua first"));
+            result.warnings.push(format!("G-{appid}.lua not found â€” import Lua first"));
         }
     }
     result.already_cached.sort_unstable();
@@ -4666,7 +4879,7 @@ pub async fn prepare_install(
             }
             None => {
                 report.blockers.push(format!(
-                    "G-{appid}.lua not found — no source has it (import Lua or run Fix Lua)"
+                    "G-{appid}.lua not found â€” no source has it (import Lua or run Fix Lua)"
                 ));
                 report.steps.push("lua: missing".into());
                 return Ok(report);
@@ -4683,22 +4896,22 @@ pub async fn prepare_install(
                 seed.already_cached.len(),
                 seed.missing.len()
             ));
-            // Một app có Lua nhưng KHÔNG có depot nào trong DB sẽ không có gì để
-            // mount, mà cũng không sinh blocker nào — Install chạy xong, Steam
-            // treo ở 0% và người dùng không biết vì sao. Chặn tại đây.
+            // Má»™t app cÃ³ Lua nhÆ°ng KHÃ”NG cÃ³ depot nÃ o trong DB sáº½ khÃ´ng cÃ³ gÃ¬ Ä‘á»ƒ
+            // mount, mÃ  cÅ©ng khÃ´ng sinh blocker nÃ o â€” Install cháº¡y xong, Steam
+            // treo á»Ÿ 0% vÃ  ngÆ°á»i dÃ¹ng khÃ´ng biáº¿t vÃ¬ sao. Cháº·n táº¡i Ä‘Ã¢y.
             let depot_total = seed.seeded.len()
                 + seed.already_cached.len()
                 + seed.missing.len()
                 + seed.no_key.len();
             if depot_total == 0 {
                 report.blockers.push(format!(
-                    "app {appid} has no depot rows in the house DB — Steam has nothing to mount. Run Fix Data (enrich) for this app, then Install"
+                    "app {appid} has no depot rows in the house DB â€” Steam has nothing to mount. Run Fix Data (enrich) for this app, then Install"
                 ));
                 report.steps.push("seed: no depots known".into());
             }
             for d in &seed.missing {
                 report.blockers.push(format!(
-                    "no mirror serves a manifest for depot {d} — Steam must fetch it with a live code (retry when providers recover), then Install"
+                    "no mirror serves a manifest for depot {d} â€” Steam must fetch it with a live code (retry when providers recover), then Install"
                 ));
             }
             for d in &seed.no_key {
@@ -4726,7 +4939,7 @@ pub async fn prepare_install(
     report.ready_to_install = report.blockers.is_empty();
     if report.ready_to_install {
         report.steps.push(
-            "ready: restart Steam, then install — CDN serves chunks without ownership check once the manifest is cached"
+            "ready: restart Steam, then install â€” CDN serves chunks without ownership check once the manifest is cached"
                 .into(),
         );
     }
@@ -4747,7 +4960,7 @@ pub struct InstallReadiness {
 /// One call answering "can this game actually install right now?"
 ///
 /// The old version built its own HTTP client, fetched the bundle, then called
-/// `install_status` — which fetched live GIDs *again* through a second client.
+/// `install_status` â€” which fetched live GIDs *again* through a second client.
 /// Now a single [`build_depot_mapping`] answers everything, and the bundle is
 /// only consulted when there is no local Lua (the one case where it changes the
 /// verdict).
@@ -4771,9 +4984,9 @@ pub async fn check_install_ready(
                 bundle_available = true;
             }
             Some(_) => blockers.push(format!(
-                "G-{appid}.lua not found — game chưa có trong DB micah-lua"
+                "G-{appid}.lua not found â€” game chÆ°a cÃ³ trong DB micah-lua"
             )),
-            None => blockers.push(format!("G-{appid}.lua not found — import Lua first")),
+            None => blockers.push(format!("G-{appid}.lua not found â€” import Lua first")),
         }
     }
 
@@ -4787,7 +5000,7 @@ pub async fn check_install_ready(
                         row.depot_id
                     )),
                     DepotVerdict::PinStale => blockers.push(format!(
-                        "depot {} pins an outdated manifest ({} vs live {}) — refresh manifests",
+                        "depot {} pins an outdated manifest ({} vs live {}) â€” refresh manifests",
                         row.depot_id, row.lua_gid, row.live_gid
                     )),
                     DepotVerdict::Missing => {
@@ -4813,12 +5026,12 @@ pub async fn check_install_ready(
     };
 
     // A bundle hit overrides the state: the local files say "missing" but the
-    // house DB can materialise the Lua on demand — actionable, not dead.
+    // house DB can materialise the Lua on demand â€” actionable, not dead.
     let (state, blockers) = if bundle_available && !lua_present {
         (
             "BUNDLE_AVAILABLE".to_string(),
             vec![format!(
-                "Bundle có sẵn trên micah-lua (Lua + manifest) — bấm Restore/Auto-Import để tạo G-{appid}.lua"
+                "Bundle cÃ³ sáºµn trÃªn micah-lua (Lua + manifest) â€” báº¥m Restore/Auto-Import Ä‘á»ƒ táº¡o G-{appid}.lua"
             )],
         )
     } else {
@@ -4835,7 +5048,7 @@ pub async fn check_install_ready(
 }
 
 /// Live progress event for the Fix Lua modal (`fix-lua-progress`).
-/// `phase`: lua → keys → gids → seed → done. `done`/`total` drive the bar;
+/// `phase`: lua â†’ keys â†’ gids â†’ seed â†’ done. `done`/`total` drive the bar;
 /// `message` streams into the modal log.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FixLuaProgress {
@@ -4978,7 +5191,7 @@ pub async fn fix_lua(
         match pulled {
             Some((text, source)) => {
                 report.steps.push(format!("lua: pulled from {}", source.label()));
-                // Never persist junk pins from any source — Steam 401s on
+                // Never persist junk pins from any source â€” Steam 401s on
                 // them and the download loops at 0%.
                 let (text, removed_junk) = purge_invalid_gid_pins(&text);
                 if removed_junk > 0 {
@@ -4996,7 +5209,7 @@ pub async fn fix_lua(
             }
             None => {
                 report.warnings.push(format!(
-                    "G-{appid}.lua not found and no source has it — import Lua first"
+                    "G-{appid}.lua not found and no source has it â€” import Lua first"
                 ));
                 emit_fix_progress(app, appid, "done", 1, 1, "nothing to fix (no Lua)".into());
                 return Ok(report);
@@ -5066,7 +5279,7 @@ pub async fn fix_lua(
         }
         if !report.no_key_remaining.is_empty() {
             report.warnings.push(format!(
-                "no source has keys for depot(s) {:?} — encrypted content stays locked",
+                "no source has keys for depot(s) {:?} â€” encrypted content stays locked",
                 report.no_key_remaining
             ));
         }
@@ -5082,7 +5295,7 @@ pub async fn fix_lua(
         format!("keys checked ({} fixed)", report.fixed_keys.len()),
     );
 
-    // --- 3. Stale GIDs (reuse live already fetched — no second network call)
+    // --- 3. Stale GIDs (reuse live already fetched â€” no second network call)
     emit_fix_progress(app, appid, "gids", 2, 4, "refreshing pinned GIDs".into());
     let __fix_gids_result: Result<ManifestRefreshResult> = (|| -> Result<ManifestRefreshResult> {
         let file_name = lua_path
@@ -5302,11 +5515,11 @@ fn manifest_provider_hint(steam: &Path) -> Option<String> {
     }
     Some(if age_h >= 24 {
         format!(
-            "manifest code providers silent for ~{age_h}h (last attempt: {last_status}) — Steam cannot fetch manifests until wudrm/steamrun recover; retry later"
+            "manifest code providers silent for ~{age_h}h (last attempt: {last_status}) â€” Steam cannot fetch manifests until wudrm/steamrun recover; retry later"
         )
     } else {
         format!(
-            "manifest code providers failing (last attempt: {last_status}) — retry later when they recover"
+            "manifest code providers failing (last attempt: {last_status}) â€” retry later when they recover"
         )
     })
 }
@@ -5323,11 +5536,11 @@ pub async fn auto_fix_download(
     let mut steps: Vec<String> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
 
-    // 1. The Lua carries the pins Steam needs — without it there is nothing
+    // 1. The Lua carries the pins Steam needs â€” without it there is nothing
     // to repair against.
     let lua_path = lua_dir(&steam).join(format!("G-{appid}.lua"));
     let lua_text = std::fs::read_to_string(&lua_path)
-        .map_err(|_| format!("G-{appid}.lua not found — import Lua first"))?;
+        .map_err(|_| format!("G-{appid}.lua not found â€” import Lua first"))?;
     steps.push("lua: present".into());
 
     // 2. Inspect the appmanifest (if any) and reset it only when stuck.
@@ -5351,11 +5564,11 @@ pub async fn auto_fix_download(
             .unwrap_or(0);
         let healthy = flags & 4 != 0 && update_result == 0 && to_download == downloaded;
         if healthy {
-            steps.push("appmanifest: healthy — nothing to reset".into());
+            steps.push("appmanifest: healthy â€” nothing to reset".into());
         } else if to_download > downloaded && downloaded > 0 {
-            // Real bytes are arriving — never nuke a live download.
+            // Real bytes are arriving â€” never nuke a live download.
             return Err(format!(
-                "download in progress ({downloaded}/{to_download} bytes) — pause it in Steam first, then run Auto-fix again"
+                "download in progress ({downloaded}/{to_download} bytes) â€” pause it in Steam first, then run Auto-fix again"
             ).into());
         } else {
             // 0%-loop signature (nothing ever arrived) or error state:
@@ -5368,7 +5581,7 @@ pub async fn auto_fix_download(
             let denied_401s = count_manifest_401s(&clog, &depots);
             if denied_401s > 0 {
                 warnings.push(format!(
-                    "content log shows {denied_401s} manifest 401(s) — stale or blocked GIDs"
+                    "content log shows {denied_401s} manifest 401(s) â€” stale or blocked GIDs"
                 ));
             }
             let backup_dir = steam.join("micah_mode").join("backups");
@@ -5384,11 +5597,11 @@ pub async fn auto_fix_download(
             acf_removed = true;
             acf_backup = backup.display().to_string();
             steps.push(format!(
-                "appmanifest: stuck (flags {flags}, update_result {update_result}, {downloaded}/{to_download} bytes) — backed up + removed"
+                "appmanifest: stuck (flags {flags}, update_result {update_result}, {downloaded}/{to_download} bytes) â€” backed up + removed"
             ));
         }
     } else {
-        steps.push("appmanifest: absent — nothing to reset".into());
+        steps.push("appmanifest: absent â€” nothing to reset".into());
     }
 
     // 3. Purge junk pins left by older DB rows (backup first).
@@ -5416,23 +5629,23 @@ pub async fn auto_fix_download(
     ));
 
     // 5. Depots still missing? The binary can only come from Steam itself via
-    // a live manifest code — check the DLL's own telemetry for whether the
+    // a live manifest code â€” check the DLL's own telemetry for whether the
     // code providers (wudrm/steamrun) are currently answering.
     if !seed.missing.is_empty() {
         if let Some(hint) = manifest_provider_hint(&steam) {
             warnings.push(hint);
         } else {
-            steps.push("codes: providers answering — press Install in Steam NOW".into());
+            steps.push("codes: providers answering â€” press Install in Steam NOW".into());
         }
     }
 
     let next_step = if !seed.missing.is_empty() || !seed.no_key.is_empty() {
         format!(
-            "Still blocked — missing manifests {:?}, no key {:?}. Steam must fetch them with live codes; see warnings for provider status, then press Install in Steam.",
+            "Still blocked â€” missing manifests {:?}, no key {:?}. Steam must fetch them with live codes; see warnings for provider status, then press Install in Steam.",
             seed.missing, seed.no_key
         )
     } else {
-        "Open Steam — the game shows as uninstalled — press Install/Download. Steam uses the seeded manifests and finishes past 0%.".to_string()
+        "Open Steam â€” the game shows as uninstalled â€” press Install/Download. Steam uses the seeded manifests and finishes past 0%.".to_string()
     };
 
     Ok(AutoFixReport {
@@ -5450,10 +5663,10 @@ pub async fn auto_fix_download(
     })
 }
 
-/// ── pasted manifest-code overrides ─────────────────────────────────────
+/// â”€â”€ pasted manifest-code overrides â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 ///
 /// Community-shared manifest request codes die in ~5 minutes, so the only
-/// workable flow is: paste fresh `depot: code` lines → download IMMEDIATELY.
+/// workable flow is: paste fresh `depot: code` lines â†’ download IMMEDIATELY.
 /// The DLL reads <steam>/micah_mode/manifest_code_overrides.json on every
 /// fetch (30 s cache) and prefers these over every provider.
 
@@ -5469,9 +5682,9 @@ fn manifest_overrides_path(steam_dir: Option<&str>) -> Result<PathBuf> {
 }
 
 /// Parse pasted manifest codes. Accepts one pair per line in any of these
-/// shapes: `3548581: 16782820641112046662`, `3548581 1678…`, `3548581=1678…`.
+/// shapes: `3548581: 16782820641112046662`, `3548581 1678â€¦`, `3548581=1678â€¦`.
 /// Blank lines, `#`/`//` comments and garbage lines are skipped. The code is
-/// the longest numeric token (codes are 16–20 digits, depots ≤ 10 digits).
+/// the longest numeric token (codes are 16â€“20 digits, depots â‰¤ 10 digits).
 pub fn parse_manifest_code_overrides(text: &str) -> Vec<(u32, String)> {
     let mut out: Vec<(u32, String)> = Vec::new();
     for raw_line in text.lines() {
@@ -5489,8 +5702,8 @@ pub fn parse_manifest_code_overrides(text: &str) -> Vec<(u32, String)> {
         if tokens.len() < 2 {
             continue;
         }
-        // Normal shape `depot: code` — depot ids fit in u32 (≤ 10 digits)
-        // while codes run 16–20 digits. Reversed shapes fall back to
+        // Normal shape `depot: code` â€” depot ids fit in u32 (â‰¤ 10 digits)
+        // while codes run 16â€“20 digits. Reversed shapes fall back to
         // longest-token heuristics below.
         let mut depot_tok: Option<&str> = None;
         let mut code: &str = "";
@@ -6327,7 +6540,7 @@ pub fn inject_local_game<P: AsRef<Path>, Q: AsRef<Path>>(
     }
     let lua_path = lua_dir(&steam_dir).join(format!("G-{appid}.lua"));
     if !lua_path.exists() {
-        return Err(format!("G-{appid}.lua not found — import Lua first").into());
+        return Err(format!("G-{appid}.lua not found â€” import Lua first").into());
     }
     let mut has_any = false;
     for e in fs::read_dir(source_dir).map_err(AppError::from)? {
@@ -6495,7 +6708,7 @@ pub fn inject_local_game<P: AsRef<Path>, Q: AsRef<Path>>(
     );
     if !missing_keys.is_empty() {
         msg.push_str(&format!(
-            " WARNING: no 64-hex depot key in Lua for depot(s) {:?} — encrypted content will fail to decrypt at launch",
+            " WARNING: no 64-hex depot key in Lua for depot(s) {:?} â€” encrypted content will fail to decrypt at launch",
             missing_keys
         ));
     }
@@ -7001,7 +7214,7 @@ mod tests {
             3548581: 9999999999999999999\n\
             111: 0\n";
         let out = parse_manifest_code_overrides(text);
-        // depot 3548581 twice → last wins; `111: 0` dropped (zero code);
+        // depot 3548581 twice â†’ last wins; `111: 0` dropped (zero code);
         // single-number and garbage lines skipped.
         assert_eq!(out.len(), 4);
         let get = |d| out.iter().find(|(x, _)| *x == d).map(|(_, c)| c.clone());
@@ -7087,7 +7300,7 @@ mod tests {
     }
 
     // Live-network test (like fetch_steamcmd_public_gids_live): seeds into a
-    // throwaway Steam dir. Asserts structural invariants only — mirror
+    // throwaway Steam dir. Asserts structural invariants only â€” mirror
     // contents drift over time, so we accept seeded OR missing per depot.
     #[test]
     fn seed_manifests_live_structural() {
@@ -7135,7 +7348,7 @@ mod tests {
     //
     // This is the only check that proves the seeded depotcache is what Steam
     // actually reads, so it has to run against the real steam.exe and the real
-    // config dir — a temp dir cannot answer "does Steam download real bytes".
+    // config dir â€” a temp dir cannot answer "does Steam download real bytes".
     #[test]
     #[ignore]
     fn e2e_seed_real_steam() {
@@ -7214,7 +7427,7 @@ mod tests {
         assert!(added_again.is_empty());
     }
 
-    // Live-network test: temp Steam dir without Lua → never ready.
+    // Live-network test: temp Steam dir without Lua â†’ never ready.
     // node_base_url points at a dead port so the bundle fallback fails fast
     // and the assertion stays network-outcome agnostic.
     #[test]
@@ -7719,5 +7932,106 @@ mod inject_tests {
         let msg2 = inject_local_game(&steam, 424243, &src).unwrap();
         assert!(!msg2.contains("WARNING"), "unexpected warning: {msg2}");
         fs::remove_dir_all(&steam).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod startup_movie_tests {
+    use super::*;
+
+    fn steam_dir() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "micah_movie_{}",
+            std::time::SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        // validate_steam_dir() refuses anything without steam.exe.
+        fs::write(dir.join("steam.exe"), b"stub").unwrap();
+        dir
+    }
+
+    fn webm_bytes(len: usize) -> Vec<u8> {
+        let mut data = vec![0u8; len];
+        data[..4].copy_from_slice(&WEBM_MAGIC);
+        data
+    }
+
+    #[test]
+    fn settings_round_trip_keeps_unknown_keys() {
+        let dir = steam_dir();
+        let original = "[log]\nlevel = \"info\"\n\n[ui]\n# a comment the UI does not own\nstartup_movie = \"steamui:oled_startup.webm\"\nwelcome_dialog = false\n";
+        fs::write(dir.join("micah_mode.toml"), original).unwrap();
+
+        let mut settings = load_settings_from_dir(&dir).unwrap();
+        assert_eq!(settings.startup_movie, "steamui:oled_startup.webm");
+        assert!(!settings.welcome_dialog);
+
+        // Saving the form must not drop the intro override.
+        settings.pattern_mirror = "https://mirror.test/m".into();
+        save_settings_to_dir(&dir, &settings).unwrap();
+        let after = load_settings_from_dir(&dir).unwrap();
+        assert_eq!(after.startup_movie, "steamui:oled_startup.webm");
+        assert_eq!(after.pattern_mirror, "https://mirror.test/m");
+        assert!(!after.welcome_dialog);
+
+        // Empty pick clears the key so the DLL restores the stock asset.
+        settings.startup_movie = String::new();
+        settings.welcome_dialog = true;
+        save_settings_to_dir(&dir, &settings).unwrap();
+        let text = fs::read_to_string(dir.join("micah_mode.toml")).unwrap();
+        assert!(
+            !text.contains("startup_movie"),
+            "empty pick must remove the key:\n{text}"
+        );
+        let cleared = load_settings_from_dir(&dir).unwrap();
+        assert_eq!(cleared.startup_movie, "");
+        assert!(cleared.welcome_dialog);
+
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn import_copies_valid_webm_and_lists_it() {
+        let dir = steam_dir();
+        let source = dir.join("picked.webm");
+        fs::write(&source, webm_bytes(8 * 1024)).unwrap();
+
+        let name = import_startup_movie(&dir, &source).unwrap();
+        assert_eq!(name, "picked.webm");
+        let landed = startup_movies_dir(&dir).join("picked.webm");
+        assert_eq!(fs::read(&landed).unwrap().len(), 8 * 1024);
+
+        let entries = list_startup_movies(&dir).unwrap();
+        assert!(
+            entries.iter().any(|e| e.name == "picked.webm" && !e.stock),
+            "drop-in must be listed as a user movie: {entries:?}"
+        );
+
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn import_rejects_bad_input() {
+        let dir = steam_dir();
+
+        let wrong_ext = dir.join("intro.mp4");
+        fs::write(&wrong_ext, webm_bytes(8 * 1024)).unwrap();
+        assert!(import_startup_movie(&dir, &wrong_ext).is_err());
+
+        let tiny = dir.join("tiny.webm");
+        fs::write(&tiny, webm_bytes(16)).unwrap();
+        assert!(import_startup_movie(&dir, &tiny).is_err());
+
+        // Right size, right extension, wrong container.
+        let bogus = dir.join("bogus.webm");
+        let mut data = vec![0u8; 8 * 1024];
+        data[..4].copy_from_slice(b"RIFF");
+        fs::write(&bogus, data).unwrap();
+        assert!(import_startup_movie(&dir, &bogus).is_err());
+
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

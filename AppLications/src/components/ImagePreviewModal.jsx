@@ -401,6 +401,7 @@ const ImagePreviewModal = ({ game, onClose }) => {
               appid={game.appid}
               src={game.imageSrc}
               alt={game.title}
+              variant="hero"
               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
               fallback={
                 <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--card-bg-alt)' }}>

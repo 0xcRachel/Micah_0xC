@@ -8,7 +8,7 @@ mod window_state;
 
 use auth::{auth_clear_session, auth_load_session, auth_store_session};
 use core::error::AppError;
-use manager::{GameConfig, ManagerSettings};
+use manager::{GameConfig, ManagerSettings, StartupMovieEntry};
 use serde::Serialize;
 use tauri::Emitter;
 use tauri_plugin_dialog::DialogExt;
@@ -251,6 +251,36 @@ async fn import_lua_file(
 #[tauri::command]
 fn open_lua_dir(steam_dir: String) -> CommandResult<()> {
     manager::open_lua_dir_for_steam(steam_dir)
+}
+
+#[tauri::command]
+fn list_startup_movies(steam_dir: String) -> CommandResult<Vec<StartupMovieEntry>> {
+    manager::list_startup_movies(steam_dir)
+}
+
+#[tauri::command]
+fn open_startup_movies_dir(steam_dir: String) -> CommandResult<()> {
+    manager::open_startup_movies_dir_for_steam(steam_dir)
+}
+
+// Picks a .webm anywhere on disk, copies it into <steam>\micah_mode\movies and
+// hands back the bare file name. The DLL only resolves names from that folder,
+// so the copy is what makes an arbitrary download usable.
+#[tauri::command]
+fn import_startup_movie(
+    app: tauri::AppHandle,
+    steam_dir: String,
+) -> CommandResult<Option<String>> {
+    let Some(path) = app
+        .dialog()
+        .file()
+        .add_filter("WebM video", &["webm"])
+        .blocking_pick_file()
+        .and_then(|path| path.into_path().ok())
+    else {
+        return Ok(None);
+    };
+    manager::import_startup_movie(steam_dir, path).map(Some)
 }
 
 #[tauri::command]
@@ -1001,6 +1031,9 @@ pub fn run() {
             list_games,
             import_lua_file,
             open_lua_dir,
+            list_startup_movies,
+            open_startup_movies_dir,
+            import_startup_movie,
             auto_save_and_import_lua,
             fetch_manifest_lua,
             refresh_manifest_gids,
