@@ -71,6 +71,13 @@ const LikePage = ({ onBack }) => {
           className="bg-[var(--card-bg)] border border-[var(--card-border)]/20 rounded-3xl p-10 shadow-2xl text-center"
           style={{ boxShadow: '0 24px 64px rgba(0,0,0,var(--shadow-opacity))' }}
         >
+          <img
+            src="./icon.png"
+            alt="Micah 0xC"
+            className="mx-auto mb-5 block h-28 w-28 rounded-3xl object-cover"
+            style={{ boxShadow: '0 12px 32px rgba(0,0,0,var(--shadow-opacity))' }}
+          />
+
           <h1 className="text-3xl font-black text-[var(--text-color)] tracking-wide mb-3">
             Thanks You!
           </h1>

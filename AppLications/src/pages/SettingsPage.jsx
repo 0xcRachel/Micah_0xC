@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { useSync } from '../sync/SyncProvider';
 import * as api from '../api.ts';
+import { getVersion } from '@tauri-apps/api/app';
 
 const Toggle = ({ settingKey, defaultOn = false, checked, onChange, id }) => {
   const saved = localStorage.getItem(`setting_${settingKey}`);
@@ -108,6 +109,9 @@ const SettingsPage = ({
 
   const [busy, setBusy] = useState(false);
 
+  // Real bundle version — never hardcode this in the footer.
+  const [version, setVersion] = useState('...');
+
   // Start on Boot + Remember Window (controlled by the Rust side)
   const [autoBootOn, setAutoBootOn] = useState(false);
   const [rememberWindowOn, setRememberWindowOn] = useState(true);
@@ -115,6 +119,20 @@ const SettingsPage = ({
   useEffect(() => {
     api.isAutostartEnabled().then(setAutoBootOn).catch(() => {});
     api.getWindowRemember().then(setRememberWindowOn).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    getVersion()
+      .then((v) => {
+        if (alive && v) setVersion(v);
+      })
+      .catch(() => {
+        /* non-tauri / offline: leave the placeholder */
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   const handleAutoBoot = async (next) => {
@@ -412,7 +430,7 @@ const SettingsPage = ({
             </section>
           </div>
 
-          <p className="text-center text-xs text-[var(--text-muted)] mt-8 font-mono">v1.0.0</p>
+          <p className="text-center text-xs text-[var(--text-muted)] mt-8 font-mono">v{version}</p>
         </div>
       </div>
     </div>

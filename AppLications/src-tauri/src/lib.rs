@@ -965,6 +965,20 @@ pub fn run() {
             if let Err(err) = manager::ensure_lua_scripts_dir(app.handle()) {
                 eprintln!("[setup] lua_scripts dir: {err}");
             }
+            // Force the current bundled icon onto the window at runtime. Windows
+            // caches window/taskbar icons per exe path, so an upgraded build can
+            // still surface the previous brand in the hover thumbnail until the
+            // cache is rebuilt. Setting it here overrides that cached bitmap.
+            {
+                use tauri::Manager;
+                if let Some(window) = app.get_webview_window("main") {
+                    if let Some(icon) = app.default_window_icon() {
+                        if let Err(err) = window.set_icon(icon.clone()) {
+                            eprintln!("[setup] window icon: {err}");
+                        }
+                    }
+                }
+            }
             // Restore the window size/position from the previous session.
             window_state::restore(app.handle());
             Ok(())
