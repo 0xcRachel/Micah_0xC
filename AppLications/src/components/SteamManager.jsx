@@ -10,7 +10,12 @@ import TabDll from './manager/TabDll.jsx';
 import TabGames from './manager/TabGames.jsx';
 import TabLogs from './manager/TabLogs.jsx';
 import TabSettings from './manager/TabSettings.jsx';
+import DitherWave from './DitherWave.jsx';
 import './SteamManager.css';
+
+// DitherWave replays whenever its deps change. The manager only mounts once
+// per open, so a fixed value is enough and keeps the effect from restarting.
+const STEAM_WAVE_REPLAY = 0;
 
 // ==================== MAIN COMPONENT ====================
 
@@ -141,6 +146,14 @@ const SteamManager = ({ onBack }) => {
     <div ref={pageRef} className="sm-overlay">
       <div ref={backdropRef} className="sm-backdrop" />
       <div ref={panelRef} className="sm-panel">
+        <DitherWave
+          x={0.5}
+          y={0.32}
+          replay={STEAM_WAVE_REPLAY}
+          sourceSelector=".sm-dir-input"
+          contentSelector=".sm-content"
+        />
+        <div className="sm-content">
         {/* Header */}
         <div ref={headerRef} className="sm-header">
           <div className="sm-header-left">
@@ -205,6 +218,7 @@ const SteamManager = ({ onBack }) => {
               <TabSettings steamDir={steamDir} show={show} />
             )}
           </TabContent></ErrorBoundary>
+        </div>
         </div>
 
         <Toast message={toast?.message} type={toast?.type} />

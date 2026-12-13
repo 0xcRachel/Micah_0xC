@@ -1,11 +1,11 @@
 {
-  "version": "2.0.8",
-  "notes": "Bo context menu mac dinh cua WebView2 khi bam chuot phai",
-  "pub_date": "2026-12-13T02:37:07Z",
+  "version": "2.0.9",
+  "notes": "Pixel dither wave + card swell cho popup Steam manager, retheme lavender",
+  "pub_date": "2026-12-13T04:36:08Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRQU0veEFYaE1aUyt6T25iNDNJcTFCd0E0M1VlUE0yK05ad0xNZUV1eDFQWG9ZcGcrNjRyL2Iyb3diUU1SNGp0SXR2dUxXaDRjR0ZtR0k4NE1BbTNiNGFSSnNlKyt3R3djPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTI5NDI3CWZpbGU6TWljYWhfMHhDXzIuMC44X3g2NC1zZXR1cC5leGUKaGpXMEJ0djVTcFpqS24ybE9BOG1TY200aFdnWlY2Nms5Y1h6QjVzRzhNcVBjVDNkZklXOThPRHI1UE1Ga1Nkbno4NUV3aGM2S1EvaGppeFhJQVhLRHc9PQo=",
-      "url": "https://github.com/0xcRachel/Micah_0xC/releases/download/v2.0.8/Micah_0xC_2.0.8_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRQU0veEFYaE1aUzRkRnNVMFJwenhxN0NXRFRDUHRmRDFrbnFFaFYzVWt2T05PbFVGRTA4dlMzR2lKV0FEWlQ2QlpkQ1N3VTUvRzlUWlJSajBhNE0xUzBFdWdDMUh2bGdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTM2NTY3CWZpbGU6TWljYWhfMHhDXzIuMC45X3g2NC1zZXR1cC5leGUKK2NpdDhLV21icnVKTHh0MFBidWxjTHlHQzhGeGxsV3NzeU9SN0t3cmNlbXd6d3pkVFh1ZWhPVlBCTzl4YkpRemoyUUZQTEZ2aktvWlZVbTZRSSswQVE9PQo=",
+      "url": "https://github.com/0xcRachel/Micah_0xC/releases/download/v2.0.9/Micah_0xC_2.0.9_x64-setup.exe"
     }
   }
 }

@@ -40,6 +40,72 @@
   background: var(--card-bg);
   box-shadow: 0 32px 80px rgba(0, 0, 0, var(--shadow-opacity));
   overflow: hidden;
+  /* Keeps the pixel canvas and any blur ring clipped inside the panel and
+     stops the swell from dragging the page's stacking context with it. */
+  isolation: isolate;
+}
+
+/* ── Pixel dither wave + swell ───────────────────────────────────────
+   Fires once when the manager panel opens. The canvas is pulled out of flow
+   so a flex-column panel never sees it; the swell is CSS-only and is keyed
+   off the canvas's data-active flag, which DitherWave deletes on finish —
+   that is what hands the panel's transform back to the GSAP exit timeline. */
+/* The wave and its blur rings are the only absolutely-positioned children of
+   the panel, so all the real content sits in one wrapper that can be scaled
+   and blurred as a unit without touching the panel's own transform. */
+.sm-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/* One masked backdrop-filter band per ring around the wave crest. The mask
+   carries the fade; opacity would double-composite against the card. */
+.wave-blur {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.dither-wave {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.sm-panel:has(> .dither-wave[data-active="true"]) {
+  z-index: 3;
+  transform-origin: center 64%;
+  animation: sm-swell 1440ms var(--ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@keyframes sm-swell {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  38% {
+    transform: translateY(-4px) scale(1.055);
+  }
+  72% {
+    transform: translateY(-1px) scale(1.018);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dither-wave {
+    display: none;
+  }
+  .sm-panel:has(> .dither-wave[data-active="true"]) {
+    animation: none;
+  }
 }
 
 /* ── Header ─────────────────────────────────────────────────── */
